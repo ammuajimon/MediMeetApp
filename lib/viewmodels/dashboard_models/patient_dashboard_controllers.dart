@@ -4,7 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:medimeet_app/services/hospital_selection_service.dart';
-import 'package:medimeet_app/services/notification_services.dart' show NotificationService;
+import 'package:medimeet_app/services/notification_services.dart'
+    show NotificationService;
 import 'package:medimeet_app/views/bookappointment/book_appointment.dart';
 
 class PatientDashboardController extends GetxController {
@@ -12,22 +13,22 @@ class PatientDashboardController extends GetxController {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   // ── Patient info ──────────────────────────────────────────
-  var userName     = ''.obs;
+  var userName = ''.obs;
   var userGreeting = ''.obs;
-  var isLoading    = true.obs;
-  var selectedHospitalId   = ''.obs;
+  var isLoading = true.obs;
+  var selectedHospitalId = ''.obs;
   var selectedHospitalName = ''.obs;
 
   // ── Upcoming appointments ─────────────────────────────────
   var upcomingAppointments = <Map<String, dynamic>>[].obs;
-  var appointmentsLoading  = true.obs;
+  var appointmentsLoading = true.obs;
 
   // ── Medical history ───────────────────────────────────────
   var medicalHistory = <Map<String, dynamic>>[].obs;
   var historyLoading = true.obs;
 
   // ── Reports sent by nurse ─────────────────────────────────
-  var reports        = <Map<String, dynamic>>[].obs;
+  var reports = <Map<String, dynamic>>[].obs;
   var reportsLoading = true.obs;
 
   String get _uid => _auth.currentUser?.uid ?? '';
@@ -49,9 +50,8 @@ class PatientDashboardController extends GetxController {
   }
 
   Future<void> _initWithHospital() async {
-    // Load hospital selection
     await HospitalSelectionService.instance.loadFromLocal();
-    selectedHospitalId.value   =
+    selectedHospitalId.value =
         HospitalSelectionService.instance.selectedHospitalId;
     selectedHospitalName.value =
         HospitalSelectionService.instance.selectedHospitalName;
@@ -63,34 +63,28 @@ class PatientDashboardController extends GetxController {
   }
 
   // ─────────────────────────────────────────────────────────
-  // LOAD PATIENT PROFILE from /patient/{uid}
+  // LOAD PATIENT PROFILE
   // ─────────────────────────────────────────────────────────
   Future<void> _loadPatientProfile() async {
     try {
       isLoading.value = true;
-      if (_uid.isEmpty) {
-        print('❌ No logged-in user');
-        return;
-      }
-      print('🔍 Loading patient profile for uid: $_uid');
+      if (_uid.isEmpty) return;
+
       final doc = await _firestore.collection('patient').doc(_uid).get();
       if (doc.exists) {
-        final data      = doc.data()!;
-        final fullName  = data['fullName'] as String? ?? '';
-        final firstName = fullName.contains(' ')
-            ? fullName.split(' ').first
-            : fullName;
-        userName.value     = firstName;
+        final data = doc.data()!;
+        final fullName = data['fullName'] as String? ?? '';
+        final firstName =
+            fullName.contains(' ') ? fullName.split(' ').first : fullName;
+        userName.value = firstName;
         userGreeting.value = _buildGreeting(firstName);
-        print('✅ Patient profile loaded: $fullName');
       } else {
-        print('❌ Patient document not found for uid: $_uid');
-        userName.value     = 'Patient';
+        userName.value = 'Patient';
         userGreeting.value = 'How are you feeling today?';
       }
     } catch (e) {
       print('❌ LOAD PROFILE ERROR: $e');
-      userName.value     = 'Patient';
+      userName.value = 'Patient';
       userGreeting.value = 'How are you feeling today?';
     } finally {
       isLoading.value = false;
@@ -106,17 +100,6 @@ class PatientDashboardController extends GetxController {
 
   // ─────────────────────────────────────────────────────────
   // LOAD UPCOMING APPOINTMENTS
-  //
-  // FIX: Sort by raw date string FIRST, then convert to
-  //      Today/Tomorrow/date labels AFTER sorting.
-  //      This ensures today's appointments always appear at top,
-  //      followed by tomorrow's, then future dates in order.
-  //
-  // Statuses shown on dashboard:
-  //   ✅  pending | confirmed | approved | payment_pending
-  //   ✅  cancelled  (only when refundStatus is requested/completed)
-  //   ❌  rescheduled  ← HIDDEN (old appointment, replaced by new one)
-  //   ❌  completed    ← HIDDEN (past, not "upcoming")
   // ─────────────────────────────────────────────────────────
   Future<void> _loadUpcomingAppointments() async {
     try {
@@ -124,94 +107,71 @@ class PatientDashboardController extends GetxController {
       if (_uid.isEmpty) return;
 
       final todayStr = _fmtDate(_nowIST);
-      print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-      print('🔍 PATIENT APPOINTMENTS DEBUG');
-      print('   uid       : $_uid');
-      print('   IST today : $todayStr');
-      print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
       final snapshot = await _firestore
           .collection('appointments')
-          .where('patientId',  isEqualTo: _uid)
+          .where('patientId', isEqualTo: _uid)
           .where('hospitalId', isEqualTo: selectedHospitalId.value)
           .get();
 
-      print('   Raw docs returned: ${snapshot.docs.length}');
-
-      if (snapshot.docs.isNotEmpty) {
-        print('   Sample doc fields:');
-        snapshot.docs.first.data().forEach((k, v) => print('      $k → $v'));
-      }
-
-      // ── Step 1: Filter ──────────────────────────────────────────────────
       final upcomingDocs = snapshot.docs.where((doc) {
-        final data         = doc.data();
-        final dateStr      = (data['date']        as String?)?.trim() ?? '';
-        final status       = (data['status']       as String?)?.toLowerCase().trim() ?? '';
-        final refundStatus = (data['refundStatus'] as String?)?.trim() ?? 'none';
+        final data = doc.data();
+        final dateStr = (data['date'] as String?)?.trim() ?? '';
+        final status =
+            (data['status'] as String?)?.toLowerCase().trim() ?? '';
+        final refundStatus =
+            (data['refundStatus'] as String?)?.trim() ?? 'none';
 
-        // DATE FILTER: on or after today (using raw YYYY-MM-DD string comparison)
-        final dateOk = dateStr.isNotEmpty && dateStr.compareTo(todayStr) >= 0;
+        final dateOk =
+            dateStr.isNotEmpty && dateStr.compareTo(todayStr) >= 0;
 
-        // STATUS FILTER
-        if (status == 'rescheduled') {
-          print('   doc ${doc.id}: SKIPPED — rescheduled (old appointment)');
-          return false;
-        }
-        if (status == 'completed') {
-          print('   doc ${doc.id}: SKIPPED — completed');
-          return false;
-        }
+        if (status == 'rescheduled') return false;
+        if (status == 'completed') return false;
 
         final statusOk = status != 'cancelled' ||
             refundStatus == 'requested' ||
             refundStatus == 'completed';
 
-        print('   doc ${doc.id}: date=$dateStr status=$status '
-            '→ dateOk=$dateOk statusOk=$statusOk');
-
         return dateOk && statusOk;
       }).toList();
 
-      // ── Step 2: Sort by RAW date string (YYYY-MM-DD) + timeSlot ────────
-      // This is the KEY FIX: sort BEFORE converting dates to labels.
-      // "2026-03-22" < "2026-03-23" works correctly as string comparison.
-      // Today's appointments will always be at the top.
+      // Sort by raw date + timeSlot
       upcomingDocs.sort((a, b) {
-        final dateA = (a.data()['date']     as String?)?.trim() ?? '';
-        final dateB = (b.data()['date']     as String?)?.trim() ?? '';
+        final dateA = (a.data()['date'] as String?)?.trim() ?? '';
+        final dateB = (b.data()['date'] as String?)?.trim() ?? '';
         final timeA = (a.data()['timeSlot'] as String?)?.trim() ??
-                      (a.data()['time']     as String?)?.trim() ?? '';
+            (a.data()['time'] as String?)?.trim() ??
+            '';
         final timeB = (b.data()['timeSlot'] as String?)?.trim() ??
-                      (b.data()['time']     as String?)?.trim() ?? '';
+            (b.data()['time'] as String?)?.trim() ??
+            '';
         final dateCmp = dateA.compareTo(dateB);
         return dateCmp != 0 ? dateCmp : timeA.compareTo(timeB);
       });
 
-      print('   After filter+sort: ${upcomingDocs.length} upcoming');
-
-      // ── Step 3: Build display list with labels AFTER sorting ────────────
-      // Convert raw dates to "Today" / "Tomorrow" / "Mar 23, 2026" only here.
-      final todayMidnight    = DateTime(_nowIST.year, _nowIST.month, _nowIST.day);
-      final tomorrowMidnight = todayMidnight.add(const Duration(days: 1));
-      final dayAfterMidnight = tomorrowMidnight.add(const Duration(days: 1));
+      final todayMidnight =
+          DateTime(_nowIST.year, _nowIST.month, _nowIST.day);
+      final tomorrowMidnight =
+          todayMidnight.add(const Duration(days: 1));
+      final dayAfterMidnight =
+          tomorrowMidnight.add(const Duration(days: 1));
 
       final List<Map<String, dynamic>> list = [];
 
       for (final doc in upcomingDocs) {
-        final data    = doc.data();
-        final dateRaw = (data['date']     as String?)?.trim() ?? '';
+        final data = doc.data();
+        final dateRaw = (data['date'] as String?)?.trim() ?? '';
         final timeRaw = (data['timeSlot'] as String?)?.trim() ??
-                        (data['time']     as String?)?.trim() ?? '';
-        final status  = (data['status']   as String?)?.trim() ?? 'pending';
+            (data['time'] as String?)?.trim() ??
+            '';
+        final status = (data['status'] as String?)?.trim() ?? 'pending';
 
-        // ── Convert raw date to human-friendly label ──────────────────────
         String dateLabel = dateRaw;
         try {
           if (dateRaw.isNotEmpty) {
             final dt = DateTime.parse(dateRaw);
-
-            if (!dt.isBefore(todayMidnight) && dt.isBefore(tomorrowMidnight)) {
+            if (!dt.isBefore(todayMidnight) &&
+                dt.isBefore(tomorrowMidnight)) {
               dateLabel = 'Today';
             } else if (!dt.isBefore(tomorrowMidnight) &&
                 dt.isBefore(dayAfterMidnight)) {
@@ -222,43 +182,263 @@ class PatientDashboardController extends GetxController {
           }
         } catch (_) {}
 
+        // NOTE: We intentionally do NOT store minutesUntil here anymore.
+        // It is computed fresh in real-time inside the view using
+        // minutesUntilAppointment() so it never goes stale while
+        // the app is open.
         list.add({
-          'id':              doc.id,
-          'doctorName':      data['doctorName']      ?? 'Doctor',
-          'doctorId':        data['doctorId']        ?? '',
-          'specialization':  data['specialization']  ?? '',
-          'date':            dateLabel,    // human-friendly label
-          'dateRaw':         dateRaw,      // keep raw for any downstream use
-          'time':            timeRaw,
-          'timeSlot':        timeRaw,
-          'status':          status,
-          'type':            data['appointmentType'] ?? 'Consultation',
-          'refundStatus':    data['refundStatus']    ?? 'none',
-          'amountPaid':      ((data['amountPaid'] ?? 0) as num).toDouble(),
+          'id': doc.id,
+          'doctorName': data['doctorName'] ?? 'Doctor',
+          'doctorId': data['doctorId'] ?? '',
+          'specialization': data['specialization'] ?? '',
+          'date': dateLabel,
+          'dateRaw': dateRaw,
+          'time': timeRaw,
+          'timeSlot': timeRaw,
+          'status': status,
+          'type': data['appointmentType'] ?? 'Consultation',
+          'refundStatus': data['refundStatus'] ?? 'none',
+          'amountPaid':
+              ((data['amountPaid'] ?? 0) as num).toDouble(),
           'rescheduleCount': (data['rescheduleCount'] ?? 0) as int,
+          'hospitalPhone': data['hospitalPhone'] ?? '',
         });
-
-        print('   ➕ Added: ${data['doctorName']} | $dateRaw ($dateLabel) '
-            '$timeRaw | status=$status');
       }
 
       upcomingAppointments.value = list;
-      print('✅ Total displayed: ${list.length} appointments');
-      print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
-      // Schedule 6 PM reminder for any appointment tomorrow
       final rawList = upcomingDocs.map((doc) {
         final d = doc.data();
         d['appointmentId'] = doc.id;
         return d;
       }).toList();
       await NotificationService.instance.scheduleTomorrowReminders(rawList);
-
     } catch (e) {
       print('❌ LOAD APPOINTMENTS ERROR: $e');
-      print('   Full error: ${e.toString()}');
     } finally {
       appointmentsLoading.value = false;
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // MINUTES UNTIL APPOINTMENT (IST) — called fresh each time
+  //
+  // Handles two slot formats:
+  //   • Clock time : "09:30", "9:30 AM", "09:30 AM"
+  //   • Token-based: "Token #1", "Token #2", "#3", "1", etc.
+  //
+  // For token-based slots there is no specific clock time, so we
+  // use end-of-day (23:59) of the appointment date as the anchor.
+  // This means gates are based purely on the date difference,
+  // which is the correct behaviour for token systems.
+  //
+  // Returns:
+  //   > 240  → more than 4 h away  → reschedule ALLOWED
+  //   121–240 → 2–4 h away         → cancel BLOCKED, reschedule BLOCKED
+  //   0–120  → within 2 h          → cancel BLOCKED, reschedule BLOCKED
+  //   < 0    → appointment passed
+  // ─────────────────────────────────────────────────────────
+  int minutesUntilAppointment(String dateRaw, String timeRaw) {
+    try {
+      if (dateRaw.isEmpty) return -1;
+
+      // ── Parse date ────────────────────────────────────────
+      final dateParts = dateRaw.split('-');
+      if (dateParts.length != 3) return -1;
+      final year  = int.parse(dateParts[0]);
+      final month = int.parse(dateParts[1]);
+      final day   = int.parse(dateParts[2]);
+
+      // ── Detect token-based slot ───────────────────────────
+      // e.g. "Token #1", "Token #2", "#3", "Token1", or purely numeric "1"
+      final isTokenSlot = timeRaw.isEmpty ||
+          RegExp(r'token', caseSensitive: false).hasMatch(timeRaw) ||
+          RegExp(r'^#?\d+$').hasMatch(timeRaw.trim());
+
+      int hour;
+      int minute;
+
+      if (isTokenSlot) {
+        // Use end-of-day as anchor so the gate is date-based.
+        // Appointment day 23:59 IST → any day before today is "past",
+        // any future date is correctly "hours away".
+        hour   = 23;
+        minute = 59;
+      } else {
+        // ── Parse clock time ────────────────────────────────
+        hour   = 0;
+        minute = 0;
+        final t     = timeRaw.trim().toUpperCase();
+        final isPm  = t.contains('PM');
+        final isAm  = t.contains('AM');
+        final clean = t.replaceAll('AM', '').replaceAll('PM', '').trim();
+        final parts = clean.split(':');
+        hour   = int.parse(parts[0]);
+        minute = parts.length > 1 ? int.parse(parts[1]) : 0;
+        if (isPm && hour != 12) hour += 12;
+        if (isAm && hour == 12) hour  = 0;
+      }
+
+      final apptIST = DateTime(year, month, day, hour, minute);
+      return apptIST.difference(_nowIST).inMinutes;
+    } catch (e) {
+      print('minutesUntilAppointment parse error: $e');
+      // On any parse failure, assume far future so we don't
+      // wrongly lock the patient out of reschedule/cancel.
+      return 9999;
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // RESCHEDULE ELIGIBILITY
+  // Returns null if allowed, or an error message string if not.
+  // minutesUntil is passed in fresh from the view.
+  // ─────────────────────────────────────────────────────────
+  String? rescheduleEligibilityError(
+      Map<String, dynamic> apt, int minutesUntil) {
+    final status = (apt['status'] as String? ?? '').toLowerCase();
+
+    if (status == 'cancelled') {
+      return 'This appointment has been cancelled and cannot be rescheduled.';
+    }
+    if (status == 'completed') {
+      return 'This appointment is already completed.';
+    }
+    if (status == 'rescheduled') {
+      return 'This appointment has already been rescheduled.';
+    }
+
+    final rescheduleCount = (apt['rescheduleCount'] ?? 0) as int;
+    if (rescheduleCount >= 2) {
+      return 'You have already rescheduled this appointment the maximum number of times (2).';
+    }
+
+    // ── 4-HOUR GATE ───────────────────────────────────────────
+    if (minutesUntil < 0) {
+      return 'This appointment time has already passed.';
+    }
+    if (minutesUntil <= 240) {
+      final hoursLeft = minutesUntil ~/ 60;
+      final minsLeft = minutesUntil % 60;
+      final timeLabel = hoursLeft > 0
+          ? '$hoursLeft hr ${minsLeft > 0 ? '$minsLeft min' : ''}'
+          : '$minsLeft min';
+      return 'Rescheduling is not allowed within 4 hours of your appointment.\n\n'
+          'Your appointment starts in $timeLabel. Please contact the hospital directly if you need to change it.';
+    }
+
+    return null; // ✅ All checks passed
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // CANCELLATION ELIGIBILITY
+  // Returns null if allowed, or an error message string if not.
+  // Gate: 2 hours before appointment (like BookMyShow).
+  // minutesUntil is passed in fresh from the view.
+  // ─────────────────────────────────────────────────────────
+  String? cancellationEligibilityError(
+      Map<String, dynamic> apt, int minutesUntil) {
+    final status = (apt['status'] as String? ?? '').toLowerCase();
+
+    if (status == 'cancelled') {
+      return 'This appointment is already cancelled.';
+    }
+    if (status == 'completed') {
+      return 'Completed appointments cannot be cancelled.';
+    }
+
+    // ── 2-HOUR GATE ───────────────────────────────────────────
+    if (minutesUntil < 0) {
+      return 'This appointment time has already passed and cannot be cancelled.';
+    }
+    if (minutesUntil <= 120) {
+      final hoursLeft = minutesUntil ~/ 60;
+      final minsLeft = minutesUntil % 60;
+      final timeLabel = hoursLeft > 0
+          ? '$hoursLeft hr ${minsLeft > 0 ? '$minsLeft min' : ''}'
+          : '$minsLeft min';
+      return 'Cancellation is not allowed within 2 hours of your appointment.\n\n'
+          'Your appointment starts in $timeLabel. Please call the hospital directly to cancel.';
+    }
+
+    return null; // ✅ Cancellation allowed
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // CANCEL APPOINTMENT — full flow matching TrackBookingScreen:
+  //   • Sets status → 'cancelled', refundStatus → 'requested'
+  //   • Writes refundAmount (= amountPaid) so admin can process it
+  //   • Notifies the doctor via their notifications sub-collection
+  //   • Updates local upcomingAppointments list instantly
+  //   • Returns true on success, false on failure
+  // ─────────────────────────────────────────────────────────
+  Future<bool> cancelAppointment(String appointmentId) async {
+    // Find the appointment in our local list so we can read
+    // amountPaid, doctorId, patientName, tokenNumber, date.
+    final apt = upcomingAppointments.firstWhereOrNull(
+      (b) => b['id'] == appointmentId,
+    );
+    final double amountPaid =
+        apt != null ? (apt['amountPaid'] as double? ?? 0) : 0;
+
+    try {
+      // ── 1. Optimistic local update ────────────────────────
+      final idx =
+          upcomingAppointments.indexWhere((b) => b['id'] == appointmentId);
+      if (idx != -1) {
+        final updated =
+            Map<String, dynamic>.from(upcomingAppointments[idx]);
+        updated['status']       = 'cancelled';
+        updated['refundStatus'] = amountPaid > 0 ? 'requested' : 'none';
+        upcomingAppointments[idx] = updated;
+      }
+
+      // ── 2. Firestore write ────────────────────────────────
+      final Map<String, dynamic> updateData = {
+        'status':      'cancelled',
+        'cancelledAt': FieldValue.serverTimestamp(),
+        'cancelledBy': 'patient',
+        'updatedAt':   FieldValue.serverTimestamp(),
+      };
+      if (amountPaid > 0) {
+        updateData['refundStatus'] = 'requested';
+        updateData['refundAmount'] = amountPaid;
+      }
+      await _firestore
+          .collection('appointments')
+          .doc(appointmentId)
+          .update(updateData);
+
+      // ── 3. Doctor notification ────────────────────────────
+      if (apt != null) {
+        final doctorId    = apt['doctorId']    as String? ?? '';
+        final patientName = apt['patientName'] as String? ?? '';
+        final tokenNum    = apt['tokenNumber'];
+        final dateStr     = apt['dateRaw']     as String? ?? apt['date'] as String? ?? '';
+        if (doctorId.isNotEmpty) {
+          await _firestore
+              .collection('doctors')
+              .doc(doctorId)
+              .collection('notifications')
+              .add({
+            'title':     '❌ Appointment Cancelled',
+            'body':      'Patient $patientName cancelled their '                         'token #$tokenNum on $dateStr.',
+            'type':      'cancellation',
+            'apptId':    appointmentId,
+            'isRead':    false,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
+      }
+
+      // ── 4. Reload to sync with Firestore ──────────────────
+      await _loadUpcomingAppointments();
+      return true;
+    } catch (e) {
+      print('❌ CANCEL APPOINTMENT ERROR: $e');
+      // Roll back optimistic update on failure
+      await _loadUpcomingAppointments();
+      return false;
     }
   }
 
@@ -279,22 +459,21 @@ class PatientDashboardController extends GetxController {
 
       final List<Map<String, dynamic>> list = [];
       for (final doc in query.docs) {
-        final data          = doc.data();
+        final data = doc.data();
         final Timestamp? ts = data['date'] as Timestamp?;
-        String dateStr      = '';
+        String dateStr = '';
         if (ts != null) {
           dateStr = DateFormat('MMM d, yyyy').format(ts.toDate());
         }
         list.add({
-          'id':      doc.id,
-          'title':   data['title']   ?? 'Record',
-          'date':    dateStr,
-          'type':    data['type']    ?? 'document',
+          'id': doc.id,
+          'title': data['title'] ?? 'Record',
+          'date': dateStr,
+          'type': data['type'] ?? 'document',
           'fileUrl': data['fileUrl'] ?? '',
         });
       }
       medicalHistory.value = list;
-      print('✅ Loaded ${list.length} medical history records');
     } catch (e) {
       print('❌ LOAD MEDICAL HISTORY ERROR: $e');
     } finally {
@@ -303,8 +482,7 @@ class PatientDashboardController extends GetxController {
   }
 
   // ─────────────────────────────────────────────────────────
-  // LOAD REPORTS sent by nurse
-  // Reads from /patients/{uid}/reports sub-collection
+  // LOAD REPORTS
   // ─────────────────────────────────────────────────────────
   Future<void> _loadReports() async {
     try {
@@ -328,19 +506,18 @@ class PatientDashboardController extends GetxController {
           uploadedDate = DateFormat('MMM d, yyyy').format(ts.toDate());
         }
         list.add({
-          'id':             doc.id,
-          'fileName':       data['fileName']      ?? 'Report',
-          'fileUrl':        data['fileUrl']        ?? '',
-          'fileType':       data['fileType']       ?? '',
-          'uploadedAt':     uploadedDate,
-          'doctorName':     data['doctorName']     ?? '',
+          'id': doc.id,
+          'fileName': data['fileName'] ?? 'Report',
+          'fileUrl': data['fileUrl'] ?? '',
+          'fileType': data['fileType'] ?? '',
+          'uploadedAt': uploadedDate,
+          'doctorName': data['doctorName'] ?? '',
           'specialization': data['specialization'] ?? '',
-          'date':           data['date']           ?? '',
-          'timeSlot':       data['timeSlot']       ?? '',
+          'date': data['date'] ?? '',
+          'timeSlot': data['timeSlot'] ?? '',
         });
       }
       reports.value = list;
-      print('✅ Loaded ${list.length} reports from nurse');
     } catch (e) {
       print('❌ LOAD REPORTS ERROR: $e');
     } finally {
@@ -415,11 +592,11 @@ class PatientDashboardController extends GetxController {
         transition: Transition.rightToLeft,
         duration: const Duration(milliseconds: 280),
       );
-  void findDoctor()         => Get.toNamed('/find-doctor');
-  void viewAppointments()   => Get.toNamed('/track-booking');
+  void findDoctor() => Get.toNamed('/find-doctor');
+  void viewAppointments() => Get.toNamed('/track-booking');
   void viewMedicalHistory() => Get.toNamed('/medical-history');
-  void viewReports()        => Get.toNamed('/patient-reports');
-  void trackBooking()       => Get.toNamed('/track-booking');
+  void viewReports() => Get.toNamed('/patient-reports');
+  void trackBooking() => Get.toNamed('/track-booking');
 
   void emergencyContact() => Get.snackbar(
         'Emergency', 'Calling emergency services...',

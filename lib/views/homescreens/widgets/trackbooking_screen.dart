@@ -12,6 +12,7 @@ const Color _tbTeal        = Color(0xFF0EA5A0);
 const Color _tbBorder      = Color(0xFFE2E8F0);
 const Color _tbTextPrimary = Color(0xFF0F172A);
 const Color _tbTextSec     = Color(0xFF64748B);
+const Color _tbPurple      = Color(0xFF8B5CF6); // referral accent
 
 // ══════════════════════════════════════════════════════════════
 // TRACK BOOKING SCREEN
@@ -35,14 +36,18 @@ class TrackBookingScreen extends StatelessWidget {
           onPressed: () => Get.back(),
         ),
         title: Row(children: [
-          Container(width: 4, height: 18,
+          Container(
+              width: 4,
+              height: 18,
               decoration: BoxDecoration(
                   color: _tbTeal,
                   borderRadius: BorderRadius.circular(2))),
           const SizedBox(width: 8),
           const Text('Track Bookings',
-              style: TextStyle(fontWeight: FontWeight.w700,
-                  fontSize: 18, color: _tbTextPrimary)),
+              style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 18,
+                  color: _tbTextPrimary)),
         ]),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
@@ -77,7 +82,8 @@ class TrackBookingScreen extends StatelessWidget {
 
   Widget _emptyState() {
     return Center(
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      child:
+          Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         const Icon(Icons.confirmation_number_outlined,
             size: 64, color: _tbBorder),
         const SizedBox(height: 16),
@@ -85,7 +91,8 @@ class TrackBookingScreen extends StatelessWidget {
             style: TextStyle(fontSize: 16, color: _tbTextSec)),
         const SizedBox(height: 6),
         const Text('Your appointments will appear here',
-            style: TextStyle(fontSize: 13, color: Color(0xFFADB5C2))),
+            style:
+                TextStyle(fontSize: 13, color: Color(0xFFADB5C2))),
       ]),
     );
   }
@@ -98,7 +105,8 @@ class _BookingCard extends StatelessWidget {
   final Map<String, dynamic>   booking;
   final TrackBookingController controller;
 
-  const _BookingCard({required this.booking, required this.controller});
+  const _BookingCard(
+      {required this.booking, required this.controller});
 
   bool get _isToday {
     final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
@@ -109,6 +117,8 @@ class _BookingCard extends StatelessWidget {
     final s = (booking['status'] as String? ?? '').toLowerCase();
     return s != 'cancelled' && s != 'completed';
   }
+
+  bool get _isReferral => booking['isReferral'] == true;
 
   @override
   Widget build(BuildContext context) {
@@ -123,60 +133,114 @@ class _BookingCard extends StatelessWidget {
       dateLabel = DateFormat('MMM d, yyyy').format(dt);
     } catch (_) {}
 
-    // Subscribe to live counter for today's active bookings
     if (_isToday && _isActive) {
       controller.subscribeToCounter(
           booking['id'], booking['doctorId'], booking['date']);
     }
 
     return GestureDetector(
-      onTap: () => Get.to(
-          () => BookingDetailScreen(booking: booking, controller: controller)),
+      onTap: () => Get.to(() => BookingDetailScreen(
+          booking: booking, controller: controller)),
       child: Container(
         decoration: BoxDecoration(
           color: _tbCard,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _tbBorder),
+          // Referral appointments get a purple left-accent border
+          border: _isReferral
+              ? Border.all(color: _tbPurple.withOpacity(0.3), width: 1.5)
+              : Border.all(color: _tbBorder),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.05),
-                blurRadius: 10, offset: const Offset(0, 2))
+            BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 10,
+                offset: const Offset(0, 2))
           ],
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(13),
           child: Stack(
             children: [
-              Positioned(left: 0, top: 0, bottom: 0,
-                  child: Container(width: 3, color: statusC.fg)),
+              // Left accent stripe — purple for referral, status color otherwise
+              Positioned(
+                left: 0, top: 0, bottom: 0,
+                child: Container(
+                    width: 3,
+                    color: _isReferral ? _tbPurple : statusC.fg),
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(19, 16, 16, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // ── Doctor row ──────────────────────────────
+                    // ── Doctor row ────────────────────────────
                     Row(children: [
                       Container(
-                        width: 48, height: 48,
+                        width: 48,
+                        height: 48,
                         decoration: BoxDecoration(
-                          color: _tbTeal.withOpacity(0.10),
+                          color: _isReferral
+                              ? _tbPurple.withOpacity(0.10)
+                              : _tbTeal.withOpacity(0.10),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                              color: _tbTeal.withOpacity(0.2)),
+                              color: _isReferral
+                                  ? _tbPurple.withOpacity(0.2)
+                                  : _tbTeal.withOpacity(0.2)),
                         ),
-                        child: const Icon(Icons.person_rounded,
-                            color: _tbTeal, size: 26),
+                        child: Icon(Icons.person_rounded,
+                            color:
+                                _isReferral ? _tbPurple : _tbTeal,
+                            size: 26),
                       ),
                       const SizedBox(width: 14),
-                      Expanded(child: Column(
+                      Expanded(
+                          child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(booking['doctorName'],
-                              style: const TextStyle(fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: _tbTextPrimary)),
+                          Row(children: [
+                            Expanded(
+                              child: Text(booking['doctorName'],
+                                  style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      color: _tbTextPrimary)),
+                            ),
+                            // Referral badge
+                            if (_isReferral)
+                              Container(
+                                margin: const EdgeInsets.only(left: 6),
+                                padding:
+                                    const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: _tbPurple.withOpacity(0.10),
+                                  borderRadius:
+                                      BorderRadius.circular(6),
+                                  border: Border.all(
+                                      color: _tbPurple
+                                          .withOpacity(0.3)),
+                                ),
+                                child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.swap_horiz_rounded,
+                                          size: 10,
+                                          color: _tbPurple),
+                                      SizedBox(width: 3),
+                                      Text('Referral',
+                                          style: TextStyle(
+                                              fontSize: 9,
+                                              fontWeight:
+                                                  FontWeight.w700,
+                                              color: _tbPurple)),
+                                    ]),
+                              ),
+                          ]),
                           Text(booking['specialization'],
                               style: const TextStyle(
-                                  fontSize: 12, color: _tbTextSec)),
+                                  fontSize: 12,
+                                  color: _tbTextSec)),
                         ],
                       )),
                       Container(
@@ -184,9 +248,11 @@ class _BookingCard extends StatelessWidget {
                             horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                             color: statusC.bg,
-                            borderRadius: BorderRadius.circular(8)),
+                            borderRadius:
+                                BorderRadius.circular(8)),
                         child: Text(statusLabel,
-                            style: TextStyle(fontSize: 11,
+                            style: TextStyle(
+                                fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 color: statusC.fg)),
                       ),
@@ -196,18 +262,20 @@ class _BookingCard extends StatelessWidget {
                     Divider(height: 1, color: _tbBorder),
                     const SizedBox(height: 12),
 
-                    // ── Token + date row ────────────────────────
+                    // ── Token + date row ──────────────────────
                     Row(children: [
                       _tokenBadge(tokenNumber,
                           requeued: booking['requeued'] == true,
                           pending: tokenNumber == 0),
                       const SizedBox(width: 14),
-                      _infoChip(Icons.calendar_today_rounded, dateLabel),
+                      _infoChip(
+                          Icons.calendar_today_rounded, dateLabel),
                     ]),
 
                     const SizedBox(height: 8),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment:
+                          MainAxisAlignment.spaceBetween,
                       children: [
                         _infoChip(Icons.local_hospital_rounded,
                             booking['appointmentType']),
@@ -216,18 +284,26 @@ class _BookingCard extends StatelessWidget {
                               horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
                               color: payC.bg,
-                              borderRadius: BorderRadius.circular(6)),
+                              borderRadius:
+                                  BorderRadius.circular(6)),
                           child: Text(
                               controller.paymentLabel(
                                   booking['paymentStatus']),
-                              style: TextStyle(fontSize: 11,
+                              style: TextStyle(
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                   color: payC.fg)),
                         ),
                       ],
                     ),
 
-                    // ── LIVE TOKEN PANEL (today only) ───────────
+                    // ── REFERRAL MINI BANNER (card level) ─────
+                    if (_isReferral) ...[
+                      const SizedBox(height: 10),
+                      _ReferralMiniBanner(booking: booking),
+                    ],
+
+                    // ── LIVE TOKEN PANEL (today only) ─────────
                     if (_isToday && _isActive) ...[
                       const SizedBox(height: 12),
                       _LiveTokenPanel(
@@ -239,13 +315,14 @@ class _BookingCard extends StatelessWidget {
                     const SizedBox(height: 10),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        const Text('View Details',
-                            style: TextStyle(fontSize: 12,
+                      children: const [
+                        Text('View Details',
+                            style: TextStyle(
+                                fontSize: 12,
                                 color: _tbTeal,
                                 fontWeight: FontWeight.w600)),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.arrow_forward_ios_rounded,
+                        SizedBox(width: 4),
+                        Icon(Icons.arrow_forward_ios_rounded,
                             size: 11, color: _tbTeal),
                       ],
                     ),
@@ -267,7 +344,8 @@ class _BookingCard extends StatelessWidget {
             ? const Color(0xFF8B5CF6)
             : _tbTeal;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding:
+          const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: color.withOpacity(0.10),
         borderRadius: BorderRadius.circular(8),
@@ -278,13 +356,16 @@ class _BookingCard extends StatelessWidget {
           pending
               ? Icons.hourglass_top_rounded
               : Icons.confirmation_number_rounded,
-          size: 13, color: color,
+          size: 13,
+          color: color,
         ),
         const SizedBox(width: 5),
         Text(
           pending ? 'Token Pending' : 'Token #$token',
-          style: TextStyle(fontSize: 13,
-              fontWeight: FontWeight.w700, color: color),
+          style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: color),
         ),
         if (requeued) ...[
           const SizedBox(width: 4),
@@ -299,7 +380,8 @@ class _BookingCard extends StatelessWidget {
     return Row(children: [
       Icon(icon, size: 13, color: _tbTextSec),
       const SizedBox(width: 4),
-      Text(label, style: const TextStyle(fontSize: 12, color: _tbTextSec)),
+      Text(label,
+          style: const TextStyle(fontSize: 12, color: _tbTextSec)),
     ]);
   }
 
@@ -309,7 +391,223 @@ class _BookingCard extends StatelessWidget {
   }
 }
 
-// ── Safe int parser (Firestore may return int or double) ─────
+// ══════════════════════════════════════════════════════════════
+// REFERRAL MINI BANNER  (shown inside booking card)
+// ══════════════════════════════════════════════════════════════
+class _ReferralMiniBanner extends StatelessWidget {
+  final Map<String, dynamic> booking;
+  const _ReferralMiniBanner({required this.booking});
+
+  @override
+  Widget build(BuildContext context) {
+    final fromDoctor   = booking['referringDoctorName']   as String? ?? '';
+    final fromHospital = booking['referringHospitalName'] as String? ?? '';
+    final reason       = booking['referralReason']        as String? ?? '';
+
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: _tbPurple.withOpacity(0.06),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: _tbPurple.withOpacity(0.25)),
+      ),
+      child: Row(children: [
+        const Icon(Icons.swap_horiz_rounded,
+            size: 15, color: _tbPurple),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (fromDoctor.isNotEmpty)
+                Text(
+                  'Referred by Dr. $fromDoctor'
+                  '${fromHospital.isNotEmpty ? ' · $fromHospital' : ''}',
+                  style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: _tbPurple),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              if (reason.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(reason,
+                    style: const TextStyle(
+                        fontSize: 10, color: _tbPurple),
+                    overflow: TextOverflow.ellipsis),
+              ],
+            ],
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// REFERRAL INFO CARD  (full card shown in detail screen)
+// ══════════════════════════════════════════════════════════════
+class _ReferralInfoCard extends StatelessWidget {
+  final Map<String, dynamic> booking;
+  const _ReferralInfoCard({required this.booking});
+
+  @override
+  Widget build(BuildContext context) {
+    final fromDoctor   = booking['referringDoctorName']   as String? ?? '';
+    final fromHospital = booking['referringHospitalName'] as String? ?? '';
+    final reason       = booking['referralReason']        as String? ?? '';
+    final referredAt   = booking['referredAt']            as String? ?? '';
+    final toHospital   = booking['hospitalName']          as String? ?? '';
+    final toDoctor     = booking['doctorName']            as String? ?? '';
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: _tbPurple.withOpacity(0.04),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _tbPurple.withOpacity(0.3)),
+        boxShadow: [
+          BoxShadow(
+              color: _tbPurple.withOpacity(0.06),
+              blurRadius: 10,
+              offset: const Offset(0, 3))
+        ],
+      ),
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+        // Header
+        Row(children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: _tbPurple.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.swap_horiz_rounded,
+                color: _tbPurple, size: 18),
+          ),
+          const SizedBox(width: 10),
+          const Text('Referral Information',
+              style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: _tbPurple)),
+          const Spacer(),
+          Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: _tbPurple.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: const Text('Referral',
+                style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: _tbPurple)),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        const Divider(height: 1, color: Color(0xFFE2E8F0)),
+        const SizedBox(height: 14),
+
+        // Referred from
+        _referralRow(Icons.person_rounded, 'Referred by',
+            fromDoctor.isNotEmpty
+                ? 'Dr. $fromDoctor'
+                : 'Unknown'),
+        if (fromHospital.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _referralRow(Icons.local_hospital_rounded,
+              'From Hospital', fromHospital),
+        ],
+
+        // Referred to
+        const SizedBox(height: 10),
+        _referralRow(Icons.medical_services_rounded,
+            'Referred to',
+            toDoctor.isNotEmpty ? 'Dr. $toDoctor' : '—'),
+        const SizedBox(height: 10),
+        _referralRow(
+            Icons.local_hospital_rounded, 'To Hospital',
+            toHospital.isNotEmpty ? toHospital : '—'),
+
+        // Reason
+        if (reason.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _referralRow(
+              Icons.info_outline_rounded, 'Reason', reason),
+        ],
+
+        // Date referred
+        if (referredAt.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _referralRow(Icons.schedule_rounded,
+              'Date Referred', referredAt),
+        ],
+
+        // Info note
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            color: _tbPurple.withOpacity(0.07),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: const Row(children: [
+            Icon(Icons.info_rounded, size: 14, color: _tbPurple),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'This appointment was created via referral. '
+                'Payment is to be made at the receiving hospital separately.',
+                style: TextStyle(
+                    fontSize: 11,
+                    color: _tbPurple,
+                    height: 1.4),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _referralRow(IconData icon, String label, String value) {
+    return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+      Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: _tbPurple.withOpacity(0.10),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(icon, size: 15, color: _tbPurple),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+          Text(label,
+              style: const TextStyle(
+                  fontSize: 11, color: _tbTextSec)),
+          const SizedBox(height: 2),
+          Text(value.isEmpty ? '—' : value,
+              style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: _tbTextPrimary)),
+        ]),
+      ),
+    ]);
+  }
+}
+
+// ── Safe int parser ───────────────────────────────────────────
 int _safeInt(dynamic v, [int fallback = 0]) {
   if (v == null)   return fallback;
   if (v is int)    return v;
@@ -318,32 +616,33 @@ int _safeInt(dynamic v, [int fallback = 0]) {
   return fallback;
 }
 
-
 // ══════════════════════════════════════════════════════════════
-// BREAK TIME HELPERS
+// BREAK TIME HELPERS (unchanged)
 // ══════════════════════════════════════════════════════════════
-
-/// Parse "HH:mm" or "h:mm a" (e.g. "13:00" or "1:00 PM") → minutes since midnight
 int _parseTimeToMinutes(String raw) {
   if (raw.isEmpty) return -1;
   try {
-    final s    = raw.trim().toUpperCase();
-    final isPm = s.contains('PM');
-    final isAm = s.contains('AM');
-    final clean= s.replaceAll('AM', '').replaceAll('PM', '').trim();
-    final parts= clean.split(':');
+    final s     = raw.trim().toUpperCase();
+    final isPm  = s.contains('PM');
+    final isAm  = s.contains('AM');
+    final clean = s
+        .replaceAll('AM', '')
+        .replaceAll('PM', '')
+        .trim();
+    final parts = clean.split(':');
     int h = int.parse(parts[0]);
     int m = parts.length > 1 ? int.parse(parts[1]) : 0;
     if (isPm && h != 12) h += 12;
     if (isAm && h == 12) h = 0;
     return h * 60 + m;
-  } catch (_) { return -1; }
+  } catch (_) {
+    return -1;
+  }
 }
 
-/// Returns true if right now is within the doctor's break window
 bool _isDoctorOnBreak(String breakFrom, String breakTo) {
   if (breakFrom.isEmpty || breakTo.isEmpty) return false;
-  final now = TimeOfDay.now();
+  final now     = TimeOfDay.now();
   final nowMin  = now.hour * 60 + now.minute;
   final fromMin = _parseTimeToMinutes(breakFrom);
   final toMin   = _parseTimeToMinutes(breakTo);
@@ -351,14 +650,12 @@ bool _isDoctorOnBreak(String breakFrom, String breakTo) {
   return nowMin >= fromMin && nowMin < toMin;
 }
 
-/// Returns a pretty label like "1:00 PM – 2:00 PM"
 String _formatBreakRange(String breakFrom, String breakTo) {
   String _fmt(String raw) {
     final min = _parseTimeToMinutes(raw);
     if (min < 0) return raw;
-    final h   = min ~/ 60;
-    final m   = min % 60;
-    final tod = TimeOfDay(hour: h, minute: m);
+    final h      = min ~/ 60;
+    final m      = min % 60;
     final suffix = h >= 12 ? 'PM' : 'AM';
     final hour12 = h > 12 ? h - 12 : (h == 0 ? 12 : h);
     return '$hour12:${m.toString().padLeft(2, '0')} $suffix';
@@ -367,15 +664,14 @@ String _formatBreakRange(String breakFrom, String breakTo) {
 }
 
 // ══════════════════════════════════════════════════════════════
-// LIVE TOKEN PANEL
-// Shows current token, patient's token, wait estimate,
-// and re-queue button when token is missed.
+// LIVE TOKEN PANEL (unchanged from original)
 // ══════════════════════════════════════════════════════════════
 class _LiveTokenPanel extends StatelessWidget {
   final Map<String, dynamic>   booking;
   final TrackBookingController controller;
 
-  const _LiveTokenPanel({required this.booking, required this.controller});
+  const _LiveTokenPanel(
+      {required this.booking, required this.controller});
 
   @override
   Widget build(BuildContext context) {
@@ -390,9 +686,9 @@ class _LiveTokenPanel extends StatelessWidget {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: TokenService.instance.counterStream(doctorId, date),
       builder: (context, snap) {
-        int  currentToken       = 0;
-        int  lastIssuedToken    = 0;
-        int  avgMin             = 10;
+        int  currentToken    = 0;
+        int  lastIssuedToken = 0;
+        int  avgMin          = 10;
 
         bool   isOnBreak        = false;
         bool   isEmergency      = false;
@@ -401,16 +697,15 @@ class _LiveTokenPanel extends StatelessWidget {
 
         if (snap.hasData && snap.data!.exists) {
           final d = snap.data!.data()!;
-          currentToken    = _safeInt(d['currentToken']);
-          lastIssuedToken = _safeInt(d['lastIssuedToken']);
-          avgMin          = _safeInt(d['avgMinutesPerToken'], 10);
-          isOnBreak       = d['isOnBreak']   == true;
-          isEmergency     = d['isEmergency'] == true;
-          breakStartedAt   = (d['breakStartedAt']   ?? '').toString();
+          currentToken     = _safeInt(d['currentToken']);
+          lastIssuedToken  = _safeInt(d['lastIssuedToken']);
+          avgMin           = _safeInt(d['avgMinutesPerToken'], 10);
+          isOnBreak        = d['isOnBreak']   == true;
+          isEmergency      = d['isEmergency'] == true;
+          breakStartedAt   = (d['breakStartedAt']     ?? '').toString();
           emergencyStartAt = (d['emergencyStartedAt'] ?? '').toString();
         }
 
-        // ── No token assigned yet ────────────────────────────
         if (myToken == 0) {
           return Container(
             width: double.infinity,
@@ -425,7 +720,8 @@ class _LiveTokenPanel extends StatelessWidget {
               const Icon(Icons.hourglass_top_rounded,
                   size: 16, color: Color(0xFFF59E0B)),
               const SizedBox(width: 10),
-              Expanded(child: Column(
+              Expanded(
+                  child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text('Token Not Yet Assigned',
@@ -436,9 +732,9 @@ class _LiveTokenPanel extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     currentToken > 0
-                        ? 'Queue active — currently serving #$currentToken.'
+                        ? 'Queue active — currently serving #$currentToken. '
                           'Your token will be assigned when confirmed.'
-                        : 'Your appointment is pending confirmation.'
+                        : 'Your appointment is pending confirmation. '
                           'Token will be assigned soon.',
                     style: const TextStyle(
                         fontSize: 11,
@@ -451,23 +747,25 @@ class _LiveTokenPanel extends StatelessWidget {
           );
         }
 
-        final isMissed   = myToken <= currentToken &&
+        final isMissed  = myToken <= currentToken &&
             currentToken > 0 &&
             tokenStatus == 'waiting';
-        final isNext     = myToken - currentToken == 1;
-        final isCalled   = tokenStatus == 'called';
-        final waitAhead  = (myToken - currentToken).clamp(0, 999);
-        final waitMin    = TokenService.instance.estimatedWaitMinutes(
+        final isNext    = myToken - currentToken == 1;
+        final isCalled  = tokenStatus == 'called';
+        final waitAhead = (myToken - currentToken).clamp(0, 999);
+        final waitMin   = TokenService.instance.estimatedWaitMinutes(
             myToken: myToken,
             currentToken: currentToken,
             avgMinutesPerToken: avgMin);
 
-        final statusMsg   = isCalled
+        final statusMsg = isCalled
             ? '🔔 Your token is being called!'
-            : TokenService.statusLabel(tokenStatus, myToken, currentToken);
+            : TokenService.statusLabel(
+                tokenStatus, myToken, currentToken);
         final statusColor = isCalled
             ? const Color(0xFF0EA5A0)
-            : TokenService.statusColor(tokenStatus, myToken, currentToken);
+            : TokenService.statusColor(
+                tokenStatus, myToken, currentToken);
 
         return Container(
           width: double.infinity,
@@ -490,7 +788,6 @@ class _LiveTokenPanel extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Header ───────────────────────────────────────
               Row(children: [
                 Icon(
                   isCalled
@@ -508,15 +805,11 @@ class _LiveTokenPanel extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                         color: statusColor)),
                 const Spacer(),
-                // Pulse dot
-                if (!isMissed)
-                  _PulseDot(color: statusColor),
+                if (!isMissed) _PulseDot(color: statusColor),
               ]),
               const SizedBox(height: 12),
 
-              // ── Token numbers — prominent display ─────────────
               Row(children: [
-                // NOW SERVING — big green prominent box
                 Expanded(
                   flex: 2,
                   child: Container(
@@ -530,11 +823,14 @@ class _LiveTokenPanel extends StatelessWidget {
                       border: Border.all(
                         color: currentToken == 0
                             ? const Color(0xFFCBD5E1)
-                            : const Color(0xFF10B981).withOpacity(0.35),
+                            : const Color(0xFF10B981)
+                                .withOpacity(0.35),
                       ),
                     ),
                     child: Column(children: [
-                      Row(mainAxisAlignment: MainAxisAlignment.center,
+                      Row(
+                          mainAxisAlignment:
+                              MainAxisAlignment.center,
                           children: [
                         Icon(Icons.medical_services_rounded,
                             size: 11,
@@ -552,7 +848,9 @@ class _LiveTokenPanel extends StatelessWidget {
                       ]),
                       const SizedBox(height: 4),
                       Text(
-                        currentToken == 0 ? 'Not started' : '#$currentToken',
+                        currentToken == 0
+                            ? 'Not started'
+                            : '#$currentToken',
                         style: TextStyle(
                             fontSize: currentToken == 0 ? 13 : 28,
                             fontWeight: FontWeight.w900,
@@ -565,32 +863,34 @@ class _LiveTokenPanel extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                // YOUR TOKEN + AHEAD column
                 Expanded(
                   flex: 3,
                   child: Column(children: [
-                    // Your token
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
                           vertical: 8, horizontal: 10),
                       decoration: BoxDecoration(
                         color: isMissed
-                            ? const Color(0xFFEF4444).withOpacity(0.10)
+                            ? const Color(0xFFEF4444)
+                                .withOpacity(0.10)
                             : isCalled
                                 ? _tbTeal.withOpacity(0.10)
-                                : const Color(0xFF0F172A).withOpacity(0.05),
+                                : const Color(0xFF0F172A)
+                                    .withOpacity(0.05),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: isMissed
-                              ? const Color(0xFFEF4444).withOpacity(0.3)
+                              ? const Color(0xFFEF4444)
+                                  .withOpacity(0.3)
                               : isCalled
                                   ? _tbTeal.withOpacity(0.35)
                                   : const Color(0xFFCBD5E1),
                         ),
                       ),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisAlignment:
+                            MainAxisAlignment.spaceBetween,
                         children: [
                           Text('Your Token',
                               style: TextStyle(
@@ -615,28 +915,33 @@ class _LiveTokenPanel extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    // Ahead count
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
                           vertical: 8, horizontal: 10),
                       decoration: BoxDecoration(
                         color: isMissed
-                            ? const Color(0xFFEF4444).withOpacity(0.06)
+                            ? const Color(0xFFEF4444)
+                                .withOpacity(0.06)
                             : isNext
-                                ? const Color(0xFFF59E0B).withOpacity(0.08)
-                                : const Color(0xFF0F172A).withOpacity(0.04),
+                                ? const Color(0xFFF59E0B)
+                                    .withOpacity(0.08)
+                                : const Color(0xFF0F172A)
+                                    .withOpacity(0.04),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: isMissed
-                              ? const Color(0xFFEF4444).withOpacity(0.2)
+                              ? const Color(0xFFEF4444)
+                                  .withOpacity(0.2)
                               : isNext
-                                  ? const Color(0xFFF59E0B).withOpacity(0.3)
+                                  ? const Color(0xFFF59E0B)
+                                      .withOpacity(0.3)
                                   : const Color(0xFFCBD5E1),
                         ),
                       ),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisAlignment:
+                            MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
                             isMissed ? 'Missed by' : 'Ahead of you',
@@ -652,7 +957,9 @@ class _LiveTokenPanel extends StatelessWidget {
                           Text(
                             isMissed
                                 ? '${currentToken - myToken}'
-                                : (waitAhead == 0 ? '0' : '$waitAhead'),
+                                : (waitAhead == 0
+                                    ? '0'
+                                    : '$waitAhead'),
                             style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w900,
@@ -671,8 +978,6 @@ class _LiveTokenPanel extends StatelessWidget {
               ]),
 
               const SizedBox(height: 12),
-
-              // ── Status message ────────────────────────────────
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
@@ -689,11 +994,13 @@ class _LiveTokenPanel extends StatelessWidget {
                         color: statusColor)),
               ),
 
-              // ── Wait estimate (only when waiting) ─────────────
-              if (!isMissed && !isCalled &&
-                  tokenStatus == 'waiting' && waitMin > 0) ...[
+              if (!isMissed &&
+                  !isCalled &&
+                  tokenStatus == 'waiting' &&
+                  waitMin > 0) ...[
                 const SizedBox(height: 8),
-                Row(mainAxisAlignment: MainAxisAlignment.center,
+                Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                   const Icon(Icons.schedule_rounded,
                       size: 12, color: _tbTextSec),
@@ -704,33 +1011,36 @@ class _LiveTokenPanel extends StatelessWidget {
                 ]),
               ],
 
-              // ── EMERGENCY BANNER ────────────────────────────
-              // Appears INSTANTLY when nurse taps Emergency button.
-              // Disappears when nurse taps Resolve.
               if (isEmergency) ...[
                 const SizedBox(height: 12),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444).withOpacity(0.08),
+                    color:
+                        const Color(0xFFEF4444).withOpacity(0.08),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                        color: const Color(0xFFEF4444).withOpacity(0.45)),
+                        color: const Color(0xFFEF4444)
+                            .withOpacity(0.45)),
                   ),
                   child: Row(children: [
                     Container(
                       padding: const EdgeInsets.all(9),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444).withOpacity(0.15),
+                        color: const Color(0xFFEF4444)
+                            .withOpacity(0.15),
                         borderRadius: BorderRadius.circular(9),
                       ),
                       child: const Icon(Icons.emergency_rounded,
-                          size: 22, color: Color(0xFFEF4444)),
+                          size: 22,
+                          color: Color(0xFFEF4444)),
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Expanded(
+                        child: Column(
+                      crossAxisAlignment:
+                          CrossAxisAlignment.start,
                       children: [
                         const Text(
                           '🚨  Doctor Away for Emergency',
@@ -757,34 +1067,37 @@ class _LiveTokenPanel extends StatelessWidget {
                 ),
               ],
 
-              // ── DOCTOR BREAK BANNER ──────────────────────────
-              // Driven by isOnBreak from token_counters live stream.
-              // Appears INSTANTLY when nurse taps Break button.
-              // Disappears INSTANTLY when nurse taps Resume.
               if (isOnBreak) ...[
                 const SizedBox(height: 12),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF59E0B).withOpacity(0.10),
+                    color:
+                        const Color(0xFFF59E0B).withOpacity(0.10),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                        color: const Color(0xFFF59E0B).withOpacity(0.45)),
+                        color: const Color(0xFFF59E0B)
+                            .withOpacity(0.45)),
                   ),
                   child: Row(children: [
                     Container(
                       padding: const EdgeInsets.all(9),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF59E0B).withOpacity(0.18),
+                        color: const Color(0xFFF59E0B)
+                            .withOpacity(0.18),
                         borderRadius: BorderRadius.circular(9),
                       ),
-                      child: const Icon(Icons.free_breakfast_rounded,
-                          size: 22, color: Color(0xFFF59E0B)),
+                      child: const Icon(
+                          Icons.free_breakfast_rounded,
+                          size: 22,
+                          color: Color(0xFFF59E0B)),
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Expanded(
+                        child: Column(
+                      crossAxisAlignment:
+                          CrossAxisAlignment.start,
                       children: [
                         const Text(
                           '☕  Doctor is on a Break',
@@ -811,22 +1124,25 @@ class _LiveTokenPanel extends StatelessWidget {
                 ),
               ],
 
-              // ── MISSED → Re-queue button ──────────────────────
               if (isMissed) ...[
                 const SizedBox(height: 12),
-                const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                const Divider(
+                    height: 1, color: Color(0xFFE2E8F0)),
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444).withOpacity(0.06),
+                    color:
+                        const Color(0xFFEF4444).withOpacity(0.06),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child:  Text(
+                  child: Text(
                     'Token #$myToken was called but you weren\'t present. '
                     'You can re-join the queue and get a new token at the end.',
-                    style: TextStyle(fontSize: 11,
-                        color: Color(0xFFEF4444), height: 1.4),
+                    style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFFEF4444),
+                        height: 1.4),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -839,24 +1155,28 @@ class _LiveTokenPanel extends StatelessWidget {
                       doctorId:      doctorId,
                       date:          date,
                       originalToken: myToken,
-                      patientName:   booking['patientName'] ?? '',
+                      patientName:
+                          booking['patientName'] ?? '',
                     ),
-                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    icon: const Icon(Icons.refresh_rounded,
+                        size: 16),
                     label: const Text('Re-queue as Next',
                         style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w700)),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF8B5CF6),
+                      backgroundColor:
+                          const Color(0xFF8B5CF6),
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
+                          borderRadius:
+                              BorderRadius.circular(10)),
                     ),
                   ),
                 ),
               ],
 
-              // ── CALLED — go to doctor now ─────────────────────
               if (isCalled) ...[
                 const SizedBox(height: 12),
                 Container(
@@ -865,144 +1185,151 @@ class _LiveTokenPanel extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: _tbTeal.withOpacity(0.08),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: _tbTeal.withOpacity(0.35)),
+                    border: Border.all(
+                        color: _tbTeal.withOpacity(0.35)),
                   ),
-                  child: const Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.campaign_rounded,
-                              size: 18, color: _tbTeal),
-                          SizedBox(width: 8),
-                          Text(
-                            'Your token is called!',
-                            style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: _tbTeal),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 6),
-                      Text(
-                        'Please proceed to the consultation room now.The nurse will confirm your entry.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: _tbTeal,
-                            height: 1.4),
-                      ),
-                    ],
-                  ),
+                  child: const Column(children: [
+                    Row(
+                      mainAxisAlignment:
+                          MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.campaign_rounded,
+                            size: 18, color: _tbTeal),
+                        SizedBox(width: 8),
+                        Text(
+                          'Your token is called!',
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: _tbTeal),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      'Please proceed to the consultation room now. '
+                      'The nurse will confirm your entry.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: _tbTeal,
+                          height: 1.4),
+                    ),
+                  ]),
                 ),
               ],
 
-              // ── NEXT UP — one patient ahead ───────────────────
               if (isNext && tokenStatus == 'waiting') ...[
                 const SizedBox(height: 12),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF59E0B).withOpacity(0.08),
+                    color:
+                        const Color(0xFFF59E0B).withOpacity(0.08),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                        color: const Color(0xFFF59E0B).withOpacity(0.4)),
+                        color: const Color(0xFFF59E0B)
+                            .withOpacity(0.4)),
                   ),
                   child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.directions_run_rounded,
-                          size: 18, color: Color(0xFFF59E0B)),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'You are next! Please be ready to enter the room.',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFFF59E0B)),
-                        ),
+                      mainAxisAlignment:
+                          MainAxisAlignment.center,
+                      children: [
+                    Icon(Icons.directions_run_rounded,
+                        size: 18,
+                        color: Color(0xFFF59E0B)),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'You are next! '
+                        'Please be ready to enter the room.',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFF59E0B)),
                       ),
-                    ],
-                  ),
+                    ),
+                  ]),
                 ),
               ],
 
-              // ── SERVING — patient is with the doctor ─────────
               if (tokenStatus == 'serving') ...[
                 const SizedBox(height: 12),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withOpacity(0.08),
+                    color: const Color(0xFF10B981)
+                        .withOpacity(0.08),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                        color: const Color(0xFF10B981).withOpacity(0.35)),
+                        color: const Color(0xFF10B981)
+                            .withOpacity(0.35)),
                   ),
                   child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.medical_services_rounded,
-                          size: 16, color: Color(0xFF10B981)),
-                      SizedBox(width: 8),
-                      Expanded(child: Text(
-                        'You are currently with the doctor. '
-                        'The nurse will confirm when done.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF10B981)),
-                      )),
-                    ],
-                  ),
+                      mainAxisAlignment:
+                          MainAxisAlignment.center,
+                      children: [
+                    Icon(Icons.medical_services_rounded,
+                        size: 16,
+                        color: Color(0xFF10B981)),
+                    SizedBox(width: 8),
+                    Expanded(
+                        child: Text(
+                      'You are currently with the doctor. '
+                      'The nurse will confirm when done.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF10B981)),
+                    )),
+                  ]),
                 ),
               ],
 
-              // ── DONE — consultation completed ─────────────────
               if (tokenStatus == 'done') ...[
                 const SizedBox(height: 12),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withOpacity(0.10),
+                    color: const Color(0xFF10B981)
+                        .withOpacity(0.10),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                        color: const Color(0xFF10B981).withOpacity(0.4)),
+                        color: const Color(0xFF10B981)
+                            .withOpacity(0.4)),
                   ),
-                  child: const Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.check_circle_rounded,
-                              size: 20, color: Color(0xFF10B981)),
-                          SizedBox(width: 8),
-                          Text(
-                            '✅ Consultation Completed!',
-                            style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF10B981)),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 6),
-                      Text(
-                        'Your appointment is done. '
-                        'Thank you for visiting!',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFF10B981),
-                            height: 1.4),
-                      ),
-                    ],
-                  ),
+                  child: const Column(children: [
+                    Row(
+                      mainAxisAlignment:
+                          MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.check_circle_rounded,
+                            size: 20,
+                            color: Color(0xFF10B981)),
+                        SizedBox(width: 8),
+                        Text(
+                          '✅ Consultation Completed!',
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF10B981)),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      'Your appointment is done. Thank you for visiting!',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF10B981),
+                          height: 1.4),
+                    ),
+                  ]),
                 ),
               ],
             ],
@@ -1011,27 +1338,9 @@ class _LiveTokenPanel extends StatelessWidget {
       },
     );
   }
-
-  Widget _tokenStat({
-    required String label,
-    required String value,
-    required Color  color,
-    bool highlight = false,
-  }) {
-    return Column(children: [
-      Text(label,
-          style: const TextStyle(fontSize: 10, color: _tbTextSec)),
-      const SizedBox(height: 4),
-      Text(value,
-          style: TextStyle(
-              fontSize: highlight ? 20 : 18,
-              fontWeight: FontWeight.w900,
-              color: color)),
-    ]);
-  }
 }
 
-// ── Pulsing dot indicator ─────────────────────────────────────
+// ── Pulsing dot ───────────────────────────────────────────────
 class _PulseDot extends StatefulWidget {
   final Color color;
   const _PulseDot({required this.color});
@@ -1048,20 +1357,26 @@ class _PulseDotState extends State<_PulseDot>
   void initState() {
     super.initState();
     _ac = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 900))
+        vsync: this,
+        duration: const Duration(milliseconds: 900))
       ..repeat(reverse: true);
     _anim = Tween<double>(begin: 0.4, end: 1.0).animate(
         CurvedAnimation(parent: _ac, curve: Curves.easeInOut));
   }
 
   @override
-  void dispose() { _ac.dispose(); super.dispose(); }
+  void dispose() {
+    _ac.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return FadeTransition(
       opacity: _anim,
-      child: Container(width: 8, height: 8,
+      child: Container(
+          width: 8,
+          height: 8,
           decoration: BoxDecoration(
               color: widget.color, shape: BoxShape.circle)),
     );
@@ -1081,7 +1396,6 @@ class BookingDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // ── appointmentId never changes — safe to read from constructor ──
     final String appointmentId = booking['id'] ?? '';
 
     return Scaffold(
@@ -1096,26 +1410,28 @@ class BookingDetailScreen extends StatelessWidget {
           onPressed: () => Get.back(),
         ),
         title: Row(children: [
-          Container(width: 4, height: 18,
+          Container(
+              width: 4,
+              height: 18,
               decoration: BoxDecoration(
                   color: _tbTeal,
                   borderRadius: BorderRadius.circular(2))),
           const SizedBox(width: 8),
           const Text('Booking Details',
-              style: TextStyle(fontWeight: FontWeight.w700,
-                  fontSize: 18, color: _tbTextPrimary)),
+              style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 18,
+                  color: _tbTextPrimary)),
         ]),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(height: 1, color: _tbBorder),
         ),
       ),
-      // ── Obx: re-renders whenever controller.bookings changes ──────
       body: Obx(() {
-        // Always read the freshest copy from the reactive list
         final liveBooking = controller.bookings.firstWhere(
           (b) => b['id'] == appointmentId,
-          orElse: () => booking, // fallback to constructor copy if not found
+          orElse: () => booking,
         );
 
         final statusC     = controller.statusColour(liveBooking['status']);
@@ -1125,11 +1441,12 @@ class BookingDetailScreen extends StatelessWidget {
             DateFormat('yyyy-MM-dd').format(DateTime.now());
         final isActive    = !['cancelled', 'completed']
             .contains((liveBooking['status'] as String).toLowerCase());
+        final isReferral  = liveBooking['isReferral'] == true;
 
         String dateLabel = liveBooking['date'];
         try {
-          dateLabel = DateFormat('MMM d, yyyy').format(
-              DateTime.parse(liveBooking['date']));
+          dateLabel = DateFormat('MMM d, yyyy')
+              .format(DateTime.parse(liveBooking['date']));
         } catch (_) {}
 
         final double consultationFee =
@@ -1138,96 +1455,121 @@ class BookingDetailScreen extends StatelessWidget {
             (liveBooking['amountPaid'] as double?) ?? 0;
         final double remaining =
             (liveBooking['remainingAmount'] as double?) ?? 0;
-        final String paymentStatus = liveBooking['paymentStatus'] ?? 'unpaid';
-        final String refundStatus  = liveBooking['refundStatus']  ?? 'none';
-
-        // ── Derive cancellation state from LIVE booking ───────────
+        final String paymentStatus =
+            liveBooking['paymentStatus'] ?? 'unpaid';
+        final String refundStatus =
+            liveBooking['refundStatus'] ?? 'none';
         final bool isCancelled =
-            (liveBooking['status'] as String? ?? '').toLowerCase() == 'cancelled';
+            (liveBooking['status'] as String? ?? '').toLowerCase() ==
+                'cancelled';
 
-        // Subscribe to live counter
         if (isToday && isActive) {
           controller.subscribeToCounter(
-              appointmentId, liveBooking['doctorId'], liveBooking['date']);
+              appointmentId,
+              liveBooking['doctorId'],
+              liveBooking['date']);
         }
 
         return SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(children: [
-          // ── Status card ──────────────────────────────────────
-          _statusCard(statusC, statusLabel, dateLabel, tokenNumber,
-              liveBooking['requeued'] == true, liveBooking),
-          const SizedBox(height: 16),
-
-          // ── Live token panel (today, active) ─────────────────
-          if (isToday && isActive) ...[
-            _LiveTokenPanel(booking: liveBooking, controller: controller),
+          padding: const EdgeInsets.all(16),
+          child: Column(children: [
+            _statusCard(statusC, statusLabel, dateLabel,
+                tokenNumber, liveBooking['requeued'] == true,
+                liveBooking),
             const SizedBox(height: 16),
-          ],
 
-          // ── Doctor break schedule card ────────────────────────
-          if ((liveBooking['breakFrom'] as String? ?? '').isNotEmpty) ...[
-            _breakScheduleCard(
-              breakFrom: liveBooking['breakFrom'] as String,
-              breakTo:   liveBooking['breakTo']   as String,
+            // ── REFERRAL INFO CARD (referral appointments only) ──
+            if (isReferral) ...[
+              _ReferralInfoCard(booking: liveBooking),
+              const SizedBox(height: 16),
+            ],
+
+            // ── Live token panel ──────────────────────────────
+            if (isToday && isActive) ...[
+              _LiveTokenPanel(
+                  booking: liveBooking, controller: controller),
+              const SizedBox(height: 16),
+            ],
+
+            // ── Doctor break schedule card ────────────────────
+            if ((liveBooking['breakFrom'] as String? ?? '')
+                .isNotEmpty) ...[
+              _breakScheduleCard(
+                breakFrom: liveBooking['breakFrom'] as String,
+                breakTo:   liveBooking['breakTo']   as String,
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            _trackingTimeline(
+                liveBooking['status'], refundStatus),
+            const SizedBox(height: 16),
+
+            _sectionCard('Doctor Information', [
+              _detailRow(Icons.person_rounded, 'Doctor',
+                  liveBooking['doctorName']),
+              _detailRow(
+                  Icons.medical_services_rounded,
+                  'Specialization',
+                  liveBooking['specialization']),
+              _detailRow(Icons.local_hospital_rounded, 'Hospital',
+                  liveBooking['hospitalName']),
+              _detailRow(Icons.email_rounded, 'Email',
+                  liveBooking['doctorEmail']),
+            ]),
+            const SizedBox(height: 16),
+
+            _sectionCard('Appointment Information', [
+              _detailRow(
+                  Icons.confirmation_number_rounded,
+                  'Token Number',
+                  tokenNumber == 0
+                      ? 'Pending assignment'
+                      : '#$tokenNumber'),
+              if (liveBooking['originalToken'] != null)
+                _detailRow(Icons.history_rounded,
+                    'Original Token',
+                    '#${liveBooking['originalToken']}'),
+              _detailRow(Icons.calendar_today_rounded, 'Date',
+                  dateLabel),
+              _detailRow(Icons.category_rounded, 'Type',
+                  liveBooking['appointmentType']),
+              if ((liveBooking['notes'] as String).isNotEmpty)
+                _detailRow(Icons.notes_rounded, 'Notes',
+                    liveBooking['notes']),
+              _detailRow(
+                  Icons.confirmation_number_rounded,
+                  'Booking ID',
+                  liveBooking['id']),
+              if ((liveBooking['createdAt'] as String).isNotEmpty)
+                _detailRow(Icons.schedule_rounded, 'Booked On',
+                    liveBooking['createdAt']),
+            ]),
+            const SizedBox(height: 16),
+
+            _paymentCard(
+              controller:        controller,
+              consultationFee:   consultationFee,
+              amountPaid:        amountPaid,
+              remaining:         remaining,
+              paymentStatus:     paymentStatus,
+              paymentId:         liveBooking['paymentId'],
+              paidAt:            liveBooking['paidAt'],
+              refundStatus:      refundStatus,
+              refundAmount:
+                  (liveBooking['refundAmount'] as double?) ?? 0,
+              bookingId:         appointmentId,
+              isCancelled:       isCancelled,
+              tokenStatus:
+                  liveBooking['tokenStatus'] ?? 'waiting',
+              appointmentStatus:
+                  liveBooking['status'] ?? '',
             ),
-            const SizedBox(height: 16),
-          ],
-
-          _trackingTimeline(liveBooking['status'], refundStatus),
-          const SizedBox(height: 16),
-
-          _sectionCard('Doctor Information', [
-            _detailRow(Icons.person_rounded, 'Doctor',
-                liveBooking['doctorName']),
-            _detailRow(Icons.medical_services_rounded, 'Specialization',
-                liveBooking['specialization']),
-            _detailRow(Icons.local_hospital_rounded, 'Hospital',
-                liveBooking['hospitalName']),
-            _detailRow(Icons.email_rounded, 'Email',
-                liveBooking['doctorEmail']),
+            const SizedBox(height: 24),
           ]),
-          const SizedBox(height: 16),
-
-          _sectionCard('Appointment Information', [
-            _detailRow(Icons.confirmation_number_rounded, 'Token Number',
-                tokenNumber == 0 ? 'Pending assignment' : '#$tokenNumber'),
-            if (liveBooking['originalToken'] != null)
-              _detailRow(Icons.history_rounded, 'Original Token',
-                  '#${liveBooking['originalToken']}'),
-            _detailRow(Icons.calendar_today_rounded, 'Date', dateLabel),
-            _detailRow(Icons.category_rounded, 'Type',
-                liveBooking['appointmentType']),
-            if ((liveBooking['notes'] as String).isNotEmpty)
-              _detailRow(Icons.notes_rounded, 'Notes', liveBooking['notes']),
-            _detailRow(Icons.confirmation_number_rounded, 'Booking ID',
-                liveBooking['id']),
-            if ((liveBooking['createdAt'] as String).isNotEmpty)
-              _detailRow(Icons.schedule_rounded, 'Booked On',
-                  liveBooking['createdAt']),
-          ]),
-          const SizedBox(height: 16),
-
-          _paymentCard(
-            controller:        controller,
-            consultationFee:   consultationFee,
-            amountPaid:        amountPaid,
-            remaining:         remaining,
-            paymentStatus:     paymentStatus,
-            paymentId:         liveBooking['paymentId'],
-            paidAt:            liveBooking['paidAt'],
-            refundStatus:      refundStatus,
-            refundAmount:      (liveBooking['refundAmount'] as double?) ?? 0,
-            bookingId:         appointmentId,
-            isCancelled:       isCancelled,
-            tokenStatus:       liveBooking['tokenStatus'] ?? 'waiting',
-            appointmentStatus: liveBooking['status']      ?? '',
-          ),
-          const SizedBox(height: 24),
-        ]),
-      );  // end SingleChildScrollView
-      }), // end Obx
-    );    // end Scaffold
+        );
+      }),
+    );
   }
 
   Widget _statusCard(
@@ -1238,36 +1580,53 @@ class BookingDetailScreen extends StatelessWidget {
     bool   requeued,
     Map<String, dynamic> liveBooking,
   ) {
+    final isReferral = liveBooking['isReferral'] == true;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: _tbCard,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _tbTeal.withOpacity(0.3)),
+        border: Border.all(
+            color: isReferral
+                ? _tbPurple.withOpacity(0.3)
+                : _tbTeal.withOpacity(0.3)),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.06),
-              blurRadius: 20, offset: const Offset(0, 6)),
+          BoxShadow(
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 20,
+              offset: const Offset(0, 6)),
         ],
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
         Row(children: [
           Container(
-            width: 56, height: 56,
+            width: 56,
+            height: 56,
             decoration: BoxDecoration(
-              color: _tbTeal.withOpacity(0.12),
+              color: isReferral
+                  ? _tbPurple.withOpacity(0.12)
+                  : _tbTeal.withOpacity(0.12),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: _tbTeal.withOpacity(0.25)),
+              border: Border.all(
+                  color: isReferral
+                      ? _tbPurple.withOpacity(0.25)
+                      : _tbTeal.withOpacity(0.25)),
             ),
-            child: const Icon(Icons.person_rounded,
-                color: _tbTeal, size: 30),
+            child: Icon(Icons.person_rounded,
+                color: isReferral ? _tbPurple : _tbTeal,
+                size: 30),
           ),
           const SizedBox(width: 16),
-          Expanded(child: Column(
+          Expanded(
+              child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(liveBooking['doctorName'],
-                  style: const TextStyle(fontSize: 17,
+                  style: const TextStyle(
+                      fontSize: 17,
                       fontWeight: FontWeight.w700,
                       color: _tbTextPrimary)),
               const SizedBox(height: 3),
@@ -1276,22 +1635,52 @@ class BookingDetailScreen extends StatelessWidget {
                       fontSize: 13, color: _tbTextSec)),
             ],
           )),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: statusC.bg,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: statusC.fg.withOpacity(0.3)),
+          Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+            Container(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: statusC.bg,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                    color: statusC.fg.withOpacity(0.3)),
+              ),
+              child: Text(statusLabel,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: statusC.fg)),
             ),
-            child: Text(statusLabel,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700,
-                    color: statusC.fg)),
-          ),
+            if (isReferral) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: _tbPurple.withOpacity(0.10),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                  Icon(Icons.swap_horiz_rounded,
+                      size: 11, color: _tbPurple),
+                  SizedBox(width: 4),
+                  Text('Referral',
+                      style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: _tbPurple)),
+                ]),
+              ),
+            ],
+          ]),
         ]),
         const SizedBox(height: 16),
         Divider(height: 1, color: _tbBorder),
         const SizedBox(height: 12),
-        // Token number + date
         Row(children: [
           Container(
             padding: const EdgeInsets.symmetric(
@@ -1299,34 +1688,41 @@ class BookingDetailScreen extends StatelessWidget {
             decoration: BoxDecoration(
               color: requeued
                   ? const Color(0xFF8B5CF6).withOpacity(0.10)
-                  : _tbTeal.withOpacity(0.10),
+                  : isReferral
+                      ? _tbPurple.withOpacity(0.10)
+                      : _tbTeal.withOpacity(0.10),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                   color: requeued
                       ? const Color(0xFF8B5CF6).withOpacity(0.3)
-                      : _tbTeal.withOpacity(0.3)),
+                      : isReferral
+                          ? _tbPurple.withOpacity(0.3)
+                          : _tbTeal.withOpacity(0.3)),
             ),
             child: Column(children: [
-              Text(
-                tokenNumber == 0 ? 'Token' : 'Token',
-                style: TextStyle(
-                    fontSize: 10,
-                    color: tokenNumber == 0
-                        ? const Color(0xFFF59E0B)
-                        : requeued
-                            ? const Color(0xFF8B5CF6)
-                            : _tbTeal),
-              ),
+              Text('Token',
+                  style: TextStyle(
+                      fontSize: 10,
+                      color: tokenNumber == 0
+                          ? const Color(0xFFF59E0B)
+                          : requeued
+                              ? const Color(0xFF8B5CF6)
+                              : isReferral
+                                  ? _tbPurple
+                                  : _tbTeal)),
               tokenNumber == 0
                   ? const Icon(Icons.hourglass_top_rounded,
-                      size: 28, color: Color(0xFFF59E0B))
+                      size: 28,
+                      color: Color(0xFFF59E0B))
                   : Text('#$tokenNumber',
                       style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w900,
                           color: requeued
                               ? const Color(0xFF8B5CF6)
-                              : _tbTeal)),
+                              : isReferral
+                                  ? _tbPurple
+                                  : _tbTeal)),
               Text(
                 tokenNumber == 0
                     ? 'Pending'
@@ -1342,10 +1738,13 @@ class BookingDetailScreen extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 16),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             Row(children: [
-              const Icon(Icons.calendar_today_rounded,
-                  size: 14, color: _tbTeal),
+              Icon(Icons.calendar_today_rounded,
+                  size: 14,
+                  color: isReferral ? _tbPurple : _tbTeal),
               const SizedBox(width: 5),
               Text(dateLabel,
                   style: const TextStyle(
@@ -1366,17 +1765,10 @@ class BookingDetailScreen extends StatelessWidget {
     );
   }
 
-  // ── Doctor break schedule card ──────────────────────────────
-  Widget _breakScheduleCard({
-    required String breakFrom,
-    required String breakTo,
-  }) {
+  Widget _breakScheduleCard(
+      {required String breakFrom, required String breakTo}) {
     final range = _formatBreakRange(breakFrom, breakTo);
     const color = Color(0xFFF59E0B);
-    const icon  = Icons.free_breakfast_rounded;
-    const title = 'Doctor Break Schedule';
-    final sub   = 'Scheduled break: $range The nurse will announce when the doctor is on break.';
-
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -1391,19 +1783,26 @@ class BookingDetailScreen extends StatelessWidget {
             color: color.withOpacity(0.14),
             borderRadius: BorderRadius.circular(9),
           ),
-          child: Icon(icon, size: 20, color: color),
+          child: const Icon(Icons.free_breakfast_rounded,
+              size: 20, color: color),
         ),
         const SizedBox(width: 12),
-        Expanded(child: Column(
+        Expanded(
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title,
-                style: TextStyle(fontSize: 13,
-                    fontWeight: FontWeight.w700, color: color)),
-            const SizedBox(height: 3),
-            Text(sub,
+            const Text('Doctor Break Schedule',
                 style: TextStyle(
-                    fontSize: 11, color: color, height: 1.4)),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: color)),
+            const SizedBox(height: 3),
+            Text(
+              'Scheduled break: $range '
+              'The nurse will announce when the doctor is on break.',
+              style: const TextStyle(
+                  fontSize: 11, color: color, height: 1.4),
+            ),
           ],
         )),
       ]),
@@ -1419,43 +1818,60 @@ class BookingDetailScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _tbBorder),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.04),
-              blurRadius: 8, offset: const Offset(0, 2)),
+          BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2)),
         ],
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
         const Text('Booking Progress',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700,
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
                 color: _tbTextPrimary)),
         const SizedBox(height: 20),
         ...List.generate(steps.length, (i) {
           final step   = steps[i];
           final isLast = i == steps.length - 1;
-          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             Column(children: [
               Container(
-                width: 28, height: 28,
+                width: 28,
+                height: 28,
                 decoration: BoxDecoration(
                   color: step['done'] == true
                       ? step['color'] as Color
                       : _tbBorder,
                   shape: BoxShape.circle,
                   boxShadow: step['done'] == true
-                      ? [BoxShadow(
-                          color: (step['color'] as Color).withOpacity(0.3),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2))]
+                      ? [
+                          BoxShadow(
+                              color:
+                                  (step['color'] as Color)
+                                      .withOpacity(0.3),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2))
+                        ]
                       : [],
                 ),
-                child: Icon(step['icon'] as IconData, size: 14,
+                child: Icon(step['icon'] as IconData,
+                    size: 14,
                     color: step['done'] == true
                         ? Colors.white
                         : _tbTextSec),
               ),
               if (!isLast)
-                Container(width: 2, height: 36,
+                Container(
+                    width: 2,
+                    height: 36,
                     color: step['done'] == true
-                        ? (step['color'] as Color).withOpacity(0.3)
+                        ? (step['color'] as Color)
+                            .withOpacity(0.3)
                         : _tbBorder),
             ]),
             const SizedBox(width: 14),
@@ -1465,7 +1881,8 @@ class BookingDetailScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(step['title'] as String,
-                      style: TextStyle(fontSize: 13,
+                      style: TextStyle(
+                          fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: step['done'] == true
                               ? _tbTextPrimary
@@ -1473,7 +1890,8 @@ class BookingDetailScreen extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(step['sub'] as String,
                       style: const TextStyle(
-                          fontSize: 11, color: _tbTextSec)),
+                          fontSize: 11,
+                          color: _tbTextSec)),
                   if (!isLast) const SizedBox(height: 16),
                 ],
               ),
@@ -1491,39 +1909,58 @@ class BookingDetailScreen extends StatelessWidget {
     final isConfirmed = s == 'confirmed' || s == 'approved';
     final isCompleted = s == 'completed';
     return [
-      {'title': 'Token Issued',
-       'sub':   'Your token was successfully assigned',
-       'icon':  Icons.confirmation_number_rounded,
-       'color': const Color(0xFF22C55E), 'done': true},
-      {'title': 'Payment Done',
-       'sub':   'Advance payment confirmed',
-       'icon':  Icons.payment_rounded,
-       'color': const Color(0xFF22C55E), 'done': true},
+      {
+        'title': 'Token Issued',
+        'sub':   'Your token was successfully assigned',
+        'icon':  Icons.confirmation_number_rounded,
+        'color': const Color(0xFF22C55E),
+        'done':  true
+      },
+      {
+        'title': 'Payment Done',
+        'sub':   'Advance payment confirmed',
+        'icon':  Icons.payment_rounded,
+        'color': const Color(0xFF22C55E),
+        'done':  true
+      },
       if (!isCancelled) ...[
-        {'title': 'Doctor Called Your Token',
-         'sub':   'Your turn arrived',
-         'icon':  Icons.campaign_rounded,
-         'color': const Color(0xFF3B82F6),
-         'done':  isConfirmed || isCompleted},
-        {'title': 'Consultation Done',
-         'sub':   'Appointment completed',
-         'icon':  Icons.medical_services_rounded,
-         'color': const Color(0xFF22C55E), 'done': isCompleted},
+        {
+          'title': 'Doctor Called Your Token',
+          'sub':   'Your turn arrived',
+          'icon':  Icons.campaign_rounded,
+          'color': const Color(0xFF3B82F6),
+          'done':  isConfirmed || isCompleted
+        },
+        {
+          'title': 'Consultation Done',
+          'sub':   'Appointment completed',
+          'icon':  Icons.medical_services_rounded,
+          'color': const Color(0xFF22C55E),
+          'done':  isCompleted
+        },
       ] else ...[
-        {'title': 'Appointment Cancelled',
-         'sub':   'Cancelled by patient',
-         'icon':  Icons.cancel_rounded,
-         'color': const Color(0xFFEF4444), 'done': true},
-        {'title': 'Refund Requested',
-         'sub':   'Refund initiated',
-         'icon':  Icons.currency_rupee_rounded,
-         'color': const Color(0xFFF59E0B),
-         'done':  refundStatus == 'requested' || refundStatus == 'completed'},
-        {'title': 'Refund Credited',
-         'sub':   'Amount credited to account',
-         'icon':  Icons.account_balance_wallet_rounded,
-         'color': const Color(0xFF22C55E),
-         'done':  refundStatus == 'completed'},
+        {
+          'title': 'Appointment Cancelled',
+          'sub':   'Cancelled by patient',
+          'icon':  Icons.cancel_rounded,
+          'color': const Color(0xFFEF4444),
+          'done':  true
+        },
+        {
+          'title': 'Refund Requested',
+          'sub':   'Refund initiated',
+          'icon':  Icons.currency_rupee_rounded,
+          'color': const Color(0xFFF59E0B),
+          'done':  refundStatus == 'requested' ||
+              refundStatus == 'completed'
+        },
+        {
+          'title': 'Refund Credited',
+          'sub':   'Amount credited to account',
+          'icon':  Icons.account_balance_wallet_rounded,
+          'color': const Color(0xFF22C55E),
+          'done':  refundStatus == 'completed'
+        },
       ],
     ];
   }
@@ -1536,13 +1973,19 @@ class BookingDetailScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _tbBorder),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.04),
-              blurRadius: 8, offset: const Offset(0, 2)),
+          BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2)),
         ],
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
         Text(title,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700,
+            style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
                 color: _tbTextPrimary)),
         const SizedBox(height: 14),
         Divider(height: 1, color: _tbBorder),
@@ -1555,23 +1998,31 @@ class BookingDetailScreen extends StatelessWidget {
   Widget _detailRow(IconData icon, String label, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(width: 32, height: 32,
+      child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+        Container(
+            width: 32,
+            height: 32,
             decoration: BoxDecoration(
               color: _tbTeal.withOpacity(0.10),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: _tbTeal.withOpacity(0.2)),
+              border: Border.all(
+                  color: _tbTeal.withOpacity(0.2)),
             ),
             child: Icon(icon, size: 15, color: _tbTeal)),
         const SizedBox(width: 12),
-        Expanded(child: Column(
+        Expanded(
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label,
-                style: const TextStyle(fontSize: 11, color: _tbTextSec)),
+                style: const TextStyle(
+                    fontSize: 11, color: _tbTextSec)),
             const SizedBox(height: 2),
             Text(value.isEmpty ? '—' : value,
-                style: const TextStyle(fontSize: 13,
+                style: const TextStyle(
+                    fontSize: 13,
                     fontWeight: FontWeight.w500,
                     color: _tbTextPrimary)),
           ],
@@ -1592,7 +2043,6 @@ class BookingDetailScreen extends StatelessWidget {
     required double refundAmount,
     required String bookingId,
     required bool   isCancelled,
-    // ── Pass tokenStatus directly so we don't read stale booking field ──
     required String tokenStatus,
     required String appointmentStatus,
   }) {
@@ -1603,21 +2053,29 @@ class BookingDetailScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _tbBorder),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.04),
-              blurRadius: 8, offset: const Offset(0, 2)),
+          BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2)),
         ],
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
         const Text('Payment Breakdown',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700,
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
                 color: _tbTextPrimary)),
         const SizedBox(height: 14),
         Divider(height: 1, color: _tbBorder),
         const SizedBox(height: 14),
         _payRow('Consultation Fee',
-            '₹${consultationFee.toStringAsFixed(0)}', bold: true),
+            '₹${consultationFee.toStringAsFixed(0)}',
+            bold: true),
         const SizedBox(height: 10),
-        _payRow('Amount Paid', '₹${amountPaid.toStringAsFixed(0)}',
+        _payRow('Amount Paid',
+            '₹${amountPaid.toStringAsFixed(0)}',
             valueColor: const Color(0xFF22C55E)),
         if (remaining > 0) ...[
           const SizedBox(height: 10),
@@ -1628,29 +2086,27 @@ class BookingDetailScreen extends StatelessWidget {
         const SizedBox(height: 14),
         Divider(height: 1, color: _tbBorder),
         const SizedBox(height: 14),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
           const Text('Payment Status',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500,
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
                   color: _tbTextSec)),
           _paymentBadge(paymentStatus),
         ]),
         if (paymentId.isNotEmpty) ...[
           const SizedBox(height: 10),
           _payRow('Payment ID', paymentId,
-              valueStyle: const TextStyle(fontSize: 11,
-                  color: _tbTextSec, fontFamily: 'monospace')),
+              valueStyle: const TextStyle(
+                  fontSize: 11,
+                  color: _tbTextSec,
+                  fontFamily: 'monospace')),
         ],
         if (paidAt.isNotEmpty) ...[
           const SizedBox(height: 10),
           _payRow('Paid At', paidAt),
         ],
-
-        // ── Cancel / refund block ─────────────────────────────
-        // Only shown when:
-        //   • payment is half_paid
-        //   • some amount was actually paid
-        //   • consultation is NOT done / completed
-        //   • appointment is NOT already cancelled  ← KEY FIX
         if (paymentStatus == 'half_paid' &&
             amountPaid > 0 &&
             !isCancelled &&
@@ -1674,12 +2130,10 @@ class BookingDetailScreen extends StatelessWidget {
               icon:     Icons.check_circle_rounded,
               color:    const Color(0xFF22C55E),
               title:    'Refund Completed',
-              subtitle: '₹${amountPaid.toStringAsFixed(0)} credited to your account',
+              subtitle:
+                  '₹${amountPaid.toStringAsFixed(0)} credited to your account',
             ),
         ],
-
-        // ── If already cancelled but refundStatus is 'requested',
-        //    still show the "in progress" box so the user knows ──
         if (isCancelled && refundStatus == 'requested') ...[
           const SizedBox(height: 14),
           Divider(height: 1, color: _tbBorder),
@@ -1692,8 +2146,6 @@ class BookingDetailScreen extends StatelessWidget {
                       '₹${amountPaid.toStringAsFixed(0)} is completed.',
           ),
         ],
-
-        // ── If already cancelled and refund is done ───────────
         if (isCancelled && refundStatus == 'completed') ...[
           const SizedBox(height: 14),
           Divider(height: 1, color: _tbBorder),
@@ -1702,7 +2154,8 @@ class BookingDetailScreen extends StatelessWidget {
             icon:     Icons.check_circle_rounded,
             color:    const Color(0xFF22C55E),
             title:    'Refund Completed',
-            subtitle: '₹${amountPaid.toStringAsFixed(0)} credited to your account',
+            subtitle:
+                '₹${amountPaid.toStringAsFixed(0)} credited to your account',
           ),
         ],
       ]),
@@ -1716,17 +2169,22 @@ class BookingDetailScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFFEF4444).withOpacity(0.06),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.20)),
+        border: Border.all(
+            color: const Color(0xFFEF4444).withOpacity(0.20)),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
         Row(children: [
           const Icon(Icons.info_outline_rounded,
               size: 16, color: Color(0xFFEF4444)),
           const SizedBox(width: 8),
-          Expanded(child: Text(
+          Expanded(
+              child: Text(
             'You paid ₹${amountPaid.toStringAsFixed(0)} as advance. '
             'Cancelling will trigger a refund.',
-            style: const TextStyle(fontSize: 12, color: Color(0xFFEF4444)),
+            style: const TextStyle(
+                fontSize: 12, color: Color(0xFFEF4444)),
           )),
         ]),
         const SizedBox(height: 12),
@@ -1737,11 +2195,13 @@ class BookingDetailScreen extends StatelessWidget {
                 bookingId, amountPaid, controller),
             icon: const Icon(Icons.cancel_outlined, size: 16),
             label: const Text('Cancel Appointment',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                style: TextStyle(
+                    fontWeight: FontWeight.w700, fontSize: 13)),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFEF4444),
               foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              padding:
+                  const EdgeInsets.symmetric(vertical: 12),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10)),
               elevation: 0,
@@ -1762,26 +2222,33 @@ class BookingDetailScreen extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Container(
-            width: 64, height: 64,
+            width: 64,
+            height: 64,
             decoration: BoxDecoration(
-              color: const Color(0xFFEF4444).withOpacity(0.10),
+              color:
+                  const Color(0xFFEF4444).withOpacity(0.10),
               shape: BoxShape.circle,
               border: Border.all(
-                  color: const Color(0xFFEF4444).withOpacity(0.25)),
+                  color: const Color(0xFFEF4444)
+                      .withOpacity(0.25)),
             ),
             child: const Icon(Icons.cancel_outlined,
                 color: Color(0xFFEF4444), size: 32),
           ),
           const SizedBox(height: 16),
           const Text('Cancel Appointment?',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700,
+              style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
                   color: _tbTextPrimary)),
           const SizedBox(height: 10),
           Text(
             'Your token will be voided and a refund of '
             '₹${amountPaid.toStringAsFixed(0)} will be processed.',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, color: _tbTextSec,
+            style: const TextStyle(
+                fontSize: 13,
+                color: _tbTextSec,
                 height: 1.5),
           ),
           const SizedBox(height: 24),
@@ -1792,12 +2259,14 @@ class BookingDetailScreen extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: _tbTextSec,
                   side: const BorderSide(color: _tbBorder),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10)),
                 ),
                 child: const Text('Keep It',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
+                    style: TextStyle(
+                        fontWeight: FontWeight.w600)),
               ),
             ),
             const SizedBox(width: 12),
@@ -1813,13 +2282,15 @@ class BookingDetailScreen extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFEF4444),
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10)),
                   elevation: 0,
                 ),
                 child: const Text('Yes, Cancel',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700)),
               ),
             ),
           ]),
@@ -1844,15 +2315,19 @@ class BookingDetailScreen extends StatelessWidget {
       child: Row(children: [
         Icon(icon, color: color, size: 20),
         const SizedBox(width: 10),
-        Expanded(child: Column(
+        Expanded(
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
                     color: color)),
             const SizedBox(height: 2),
             Text(subtitle,
-                style: TextStyle(fontSize: 11, color: color)),
+                style:
+                    TextStyle(fontSize: 11, color: color)),
           ],
         )),
       ]),
@@ -1860,46 +2335,61 @@ class BookingDetailScreen extends StatelessWidget {
   }
 
   Widget _payRow(String label, String value,
-      {Color? valueColor, TextStyle? valueStyle, bool bold = false}) {
+      {Color? valueColor,
+      TextStyle? valueStyle,
+      bool bold = false}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label,
-            style: TextStyle(fontSize: 13,
-                fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+            style: TextStyle(
+                fontSize: 13,
+                fontWeight:
+                    bold ? FontWeight.w600 : FontWeight.w400,
                 color: _tbTextSec)),
         valueStyle != null
             ? Text(value, style: valueStyle)
             : Text(value,
-                style: TextStyle(fontSize: 13,
-                    fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight:
+                        bold ? FontWeight.w700 : FontWeight.w500,
                     color: valueColor ?? _tbTextPrimary)),
       ],
     );
   }
 
   Widget _paymentBadge(String paymentStatus) {
-    Color bg, fg;
+    Color  bg, fg;
     String label;
     switch (paymentStatus.toLowerCase()) {
       case 'paid':
       case 'full_paid':
-        bg = const Color(0xFF22C55E).withOpacity(0.12);
-        fg = const Color(0xFF22C55E); label = 'Fully Paid'; break;
+        bg    = const Color(0xFF22C55E).withOpacity(0.12);
+        fg    = const Color(0xFF22C55E);
+        label = 'Fully Paid';
+        break;
       case 'half_paid':
-        bg = const Color(0xFFF59E0B).withOpacity(0.12);
-        fg = const Color(0xFFF59E0B); label = 'Half Paid'; break;
+        bg    = const Color(0xFFF59E0B).withOpacity(0.12);
+        fg    = const Color(0xFFF59E0B);
+        label = 'Half Paid';
+        break;
       default:
-        bg = const Color(0xFFEF4444).withOpacity(0.12);
-        fg = const Color(0xFFEF4444); label = 'Unpaid';
+        bg    = const Color(0xFFEF4444).withOpacity(0.12);
+        fg    = const Color(0xFFEF4444);
+        label = 'Unpaid';
     }
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: bg,
+      padding: const EdgeInsets.symmetric(
+          horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+          color: bg,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(color: fg.withOpacity(0.2))),
       child: Text(label,
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600,
+          style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
               color: fg)),
     );
   }

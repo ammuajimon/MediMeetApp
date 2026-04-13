@@ -13,12 +13,11 @@ class TrackBookingController extends GetxController {
   var isLoading = true.obs;
 
   // ── Live token counter per booking (keyed by appointmentId) ─
-  /// Populated when the patient opens the live-tracking panel.
   final Map<String, RxMap<String, dynamic>> liveCounters = {};
 
   String get _uid => _auth.currentUser?.uid ?? '';
 
-  // ── Doctor break time cache (doctorId → {breakFrom, breakTo}) ──
+  // ── Doctor break time cache ──────────────────────────────────
   final Map<String, Map<String, String>> _doctorBreakCache = {};
 
   Future<Map<String, String>> _getDoctorBreakTime(String doctorId) async {
@@ -43,7 +42,6 @@ class TrackBookingController extends GetxController {
     return {'breakFrom': '', 'breakTo': ''};
   }
 
-  /// Safely converts int / double / String to int (Firestore type-safety).
   static int _safeInt(dynamic v, [int fallback = 0]) {
     if (v == null)   return fallback;
     if (v is int)    return v;
@@ -59,7 +57,7 @@ class TrackBookingController extends GetxController {
   }
 
   // ═══════════════════════════════════════════════════════════
-  // LOAD BOOKINGS
+  // LOAD BOOKINGS — includes referral fields
   // ═══════════════════════════════════════════════════════════
   Future<void> loadBookings() async {
     try {
@@ -92,39 +90,54 @@ class TrackBookingController extends GetxController {
               DateFormat('MMM d, yyyy  hh:mm a').format(pTs.toDate());
         }
 
-        // Fetch doctor's break time (cached by doctorId)
+        // Referral date formatting
+        String referredAtStr = '';
+        final rTs = data['referredAt'];
+        if (rTs is Timestamp) {
+          referredAtStr =
+              DateFormat('MMM d, yyyy').format(rTs.toDate());
+        }
+
+        // Doctor break time
         final dId = (data['doctorId'] ?? '') as String;
         final breakInfo = await _getDoctorBreakTime(dId);
 
         list.add({
-          'id':              doc.id,
-          'doctorName':      data['doctorName']      ?? 'Doctor',
-          'doctorId':        data['doctorId']        ?? '',
-          'specialization':  data['specialization']  ?? '',
-          'hospitalName':    data['hospitalName']    ?? '',
-          'date':            data['date']            ?? '',
-          'tokenNumber':     _safeInt(data['tokenNumber']),
-          'timeSlot':        data['timeSlot']        ?? '',
-          'tokenStatus':     data['tokenStatus']     ?? 'waiting',
-          'requeued':        data['requeued']        ?? false,
-          'originalToken':   data['originalToken'],
-          'status':          data['status']          ?? 'pending',
-          'appointmentType': data['appointmentType'] ?? 'Consultation',
-          'consultationFee': (data['consultationFee'] ?? 0).toDouble(),
-          'amountPaid':      (data['amountPaid']      ?? 0).toDouble(),
-          'remainingAmount': (data['remainingAmount'] ?? 0).toDouble(),
-          'paymentStatus':   data['paymentStatus']   ?? 'unpaid',
-          'paymentId':       data['paymentId']       ?? '',
-          'refundStatus':    data['refundStatus']    ?? 'none',
-          'refundAmount':    (data['refundAmount']   ?? 0).toDouble(),
-          'notes':           data['notes']           ?? '',
-          'createdAt':       createdAtStr,
-          'paidAt':          paidAtStr,
-          'doctorEmail':     data['doctorEmail']     ?? '',
-          'patientName':     data['patientName']     ?? '',
-          'rescheduleCount': _safeInt(data['rescheduleCount']),
-          'breakFrom':       breakInfo['breakFrom'] ?? '',
-          'breakTo':         breakInfo['breakTo']   ?? '',
+          'id':                     doc.id,
+          'doctorName':             data['doctorName']             ?? 'Doctor',
+          'doctorId':               data['doctorId']               ?? '',
+          'specialization':         data['specialization']         ?? '',
+          'hospitalName':           data['hospitalName']           ?? '',
+          'date':                   data['date']                   ?? '',
+          'tokenNumber':            _safeInt(data['tokenNumber']),
+          'timeSlot':               data['timeSlot']               ?? '',
+          'tokenStatus':            data['tokenStatus']            ?? 'waiting',
+          'requeued':               data['requeued']               ?? false,
+          'originalToken':          data['originalToken'],
+          'status':                 data['status']                 ?? 'pending',
+          'appointmentType':        data['appointmentType']        ?? 'Consultation',
+          'consultationFee':        (data['consultationFee']       ?? 0).toDouble(),
+          'amountPaid':             (data['amountPaid']            ?? 0).toDouble(),
+          'remainingAmount':        (data['remainingAmount']       ?? 0).toDouble(),
+          'paymentStatus':          data['paymentStatus']          ?? 'unpaid',
+          'paymentId':              data['paymentId']              ?? '',
+          'refundStatus':           data['refundStatus']           ?? 'none',
+          'refundAmount':           (data['refundAmount']          ?? 0).toDouble(),
+          'notes':                  data['notes']                  ?? '',
+          'createdAt':              createdAtStr,
+          'paidAt':                 paidAtStr,
+          'doctorEmail':            data['doctorEmail']            ?? '',
+          'patientName':            data['patientName']            ?? '',
+          'rescheduleCount':        _safeInt(data['rescheduleCount']),
+          'breakFrom':              breakInfo['breakFrom']         ?? '',
+          'breakTo':                breakInfo['breakTo']           ?? '',
+          // ── Referral fields ─────────────────────────────────
+          'isReferral':             data['isReferral']             ?? false,
+          'referralId':             data['referralId']             ?? '',
+          'referralReason':         data['referralReason']         ?? '',
+          'referringDoctorName':    data['referringDoctorName']    ?? '',
+          'referringHospitalName':  data['referringHospitalName']  ?? '',
+          'referredAt':             referredAtStr,
         });
       }
 
@@ -147,16 +160,11 @@ class TrackBookingController extends GetxController {
 
   // ═══════════════════════════════════════════════════════════
   // SUBSCRIBE TO LIVE TOKEN COUNTER + APPOINTMENT STATUS
-  //
-  // Two streams per booking:
-  //   1. token_counters — live currentToken (who doctor is seeing now)
-  //   2. appointments/{id} — live tokenStatus changes
-  //      (called / serving / missed / done) set by nurse
   // ═══════════════════════════════════════════════════════════
-  void subscribeToCounter(String appointmentId, String doctorId, String date) {
-    if (liveCounters.containsKey(appointmentId)) return; // already subscribed
+  void subscribeToCounter(
+      String appointmentId, String doctorId, String date) {
+    if (liveCounters.containsKey(appointmentId)) return;
 
-    // ── Stream 1: token counter (Now Serving, Last Issued) ──
     final rx = RxMap<String, dynamic>({
       'currentToken':       0,
       'lastIssuedToken':    0,
@@ -170,9 +178,6 @@ class TrackBookingController extends GetxController {
       }
     });
 
-    // ── Stream 2: appointment doc — live tokenStatus ─────────
-    // When nurse calls, marks serving, or marks no-show,
-    // the patient's panel updates in real-time without refresh.
     _firestore
         .collection('appointments')
         .doc(appointmentId)
@@ -187,7 +192,6 @@ class TrackBookingController extends GetxController {
       final idx = bookings.indexWhere((b) => b['id'] == appointmentId);
       if (idx != -1) {
         final current = bookings[idx];
-        // Only update if something actually changed
         if (current['tokenStatus'] != newStatus ||
             current['tokenNumber'] != newToken) {
           final updated = Map<String, dynamic>.from(current);
@@ -204,20 +208,20 @@ class TrackBookingController extends GetxController {
 
   // ═══════════════════════════════════════════════════════════
   // CONFIRM PATIENT ENTERED ROOM
-  // Patient taps this after their token is called.
-  // Sets tokenStatus = 'serving' → nurse sees they entered.
   // ═══════════════════════════════════════════════════════════
   Future<void> confirmPatientEntered({
     required String appointmentId,
     required int    tokenNumber,
   }) async {
     try {
-      await _firestore.collection('appointments').doc(appointmentId).update({
+      await _firestore
+          .collection('appointments')
+          .doc(appointmentId)
+          .update({
         'tokenStatus': 'serving',
         'updatedAt':   FieldValue.serverTimestamp(),
       });
 
-      // Update local list instantly
       final idx = bookings.indexWhere((b) => b['id'] == appointmentId);
       if (idx != -1) {
         final updated = Map<String, dynamic>.from(bookings[idx]);
@@ -256,24 +260,28 @@ class TrackBookingController extends GetxController {
     required int    originalToken,
     required String patientName,
   }) async {
-    // Confirm dialog
     Get.dialog(
       AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16)),
         title: const Row(children: [
-          Icon(Icons.refresh_rounded, color: Color(0xFF8B5CF6), size: 22),
+          Icon(Icons.refresh_rounded,
+              color: Color(0xFF8B5CF6), size: 22),
           SizedBox(width: 10),
           Text('Re-queue Token?',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700,
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
                   color: Color(0xFF0F172A))),
         ]),
         content: Text(
           'You missed token #$originalToken.\n\n'
           'We will assign you a new token at the end of today\'s queue. '
           'You can still see the doctor today.',
-          style: const TextStyle(fontSize: 13, color: Color(0xFF64748B),
+          style: const TextStyle(
+              fontSize: 13,
+              color: Color(0xFF64748B),
               height: 1.5),
         ),
         actions: [
@@ -326,7 +334,6 @@ class TrackBookingController extends GetxController {
         originalToken: originalToken,
       );
 
-      // Update local list
       final idx = bookings.indexWhere((b) => b['id'] == appointmentId);
       if (idx != -1) {
         final updated = Map<String, dynamic>.from(bookings[idx]);
@@ -339,7 +346,8 @@ class TrackBookingController extends GetxController {
 
       Get.snackbar(
         '✅ Re-queued as Next!',
-        'You are next in line — Token #$newToken. Please proceed to the clinic now.',
+        'You are next in line — Token #$newToken. '
+        'Please proceed to the clinic now.',
         snackPosition:   SnackPosition.BOTTOM,
         backgroundColor: const Color(0xFF8B5CF6).withOpacity(0.12),
         colorText:       const Color(0xFF8B5CF6),
@@ -370,7 +378,7 @@ class TrackBookingController extends GetxController {
     final booking =
         bookings.firstWhereOrNull((b) => b['id'] == bookingId);
     try {
-      // ── Update local state INSTANTLY so cancel button disappears ──
+      // Update local state instantly
       final index = bookings.indexWhere((b) => b['id'] == bookingId);
       if (index != -1) {
         final updated = Map<String, dynamic>.from(bookings[index]);
@@ -379,7 +387,6 @@ class TrackBookingController extends GetxController {
         bookings[index]         = updated;
       }
 
-      // ── Firestore update ──────────────────────────────────────
       await _firestore.collection('appointments').doc(bookingId).update({
         'status':       'cancelled',
         'refundStatus': 'requested',
@@ -388,7 +395,6 @@ class TrackBookingController extends GetxController {
         'updatedAt':    FieldValue.serverTimestamp(),
       });
 
-      // ── Notify the doctor ─────────────────────────────────────
       if (booking != null) {
         final doctorId = booking['doctorId'] as String? ?? '';
         if (doctorId.isNotEmpty) {
@@ -409,10 +415,10 @@ class TrackBookingController extends GetxController {
         }
       }
 
-      // ── Snackbar: inform patient admin will process refund ────
       Get.snackbar(
         '✅ Appointment Cancelled',
-        'Your appointment has been cancelled. The admin will notify you once your refund of ₹${amountPaid.toStringAsFixed(0)} is completed.',
+        'Your appointment has been cancelled. The admin will notify you '
+        'once your refund of ₹${amountPaid.toStringAsFixed(0)} is completed.',
         snackPosition:   SnackPosition.BOTTOM,
         backgroundColor: const Color(0xFF22C55E).withOpacity(0.12),
         colorText:       const Color(0xFF22C55E),
@@ -427,7 +433,8 @@ class TrackBookingController extends GetxController {
     } catch (e) {
       debugPrint('❌ cancelAppointmentWithRefund: $e');
       await refresh();
-      Get.snackbar('Error', 'Could not cancel appointment. Please try again.',
+      Get.snackbar('Error',
+          'Could not cancel appointment. Please try again.',
           snackPosition:   SnackPosition.BOTTOM,
           backgroundColor: const Color(0xFFEF4444).withOpacity(0.12),
           colorText:       const Color(0xFFEF4444),
@@ -449,38 +456,48 @@ class TrackBookingController extends GetxController {
       await loadBookings();
       Get.snackbar('Refund Requested',
           'Refund of ₹${amountPaid.toStringAsFixed(0)} submitted.',
-          snackPosition: SnackPosition.BOTTOM,
+          snackPosition:   SnackPosition.BOTTOM,
           backgroundColor: const Color(0xFF22C55E).withOpacity(0.12),
-          colorText: const Color(0xFF22C55E),
-          margin: const EdgeInsets.all(16), borderRadius: 12);
+          colorText:       const Color(0xFF22C55E),
+          margin:          const EdgeInsets.all(16),
+          borderRadius:    12);
     } catch (e) {
       debugPrint('❌ REQUEST REFUND ERROR: $e');
       Get.snackbar('Error', 'Failed to submit refund request.',
-          snackPosition: SnackPosition.BOTTOM,
+          snackPosition:   SnackPosition.BOTTOM,
           backgroundColor: const Color(0xFFEF4444).withOpacity(0.12),
-          colorText: const Color(0xFFEF4444),
-          margin: const EdgeInsets.all(16), borderRadius: 12);
+          colorText:       const Color(0xFFEF4444),
+          margin:          const EdgeInsets.all(16),
+          borderRadius:    12);
     }
   }
 
   Future<void> refresh() => loadBookings();
 
-  // ── Color helpers ────────────────────────────────────────────
+  // ── Color helpers ─────────────────────────────────────────
   ({Color bg, Color fg}) statusColour(String status) {
     switch (status.toLowerCase()) {
       case 'confirmed':
       case 'approved':
-        return (bg: const Color(0xFF3B82F6).withOpacity(0.12),
-                fg: const Color(0xFF3B82F6));
+        return (
+          bg: const Color(0xFF3B82F6).withOpacity(0.12),
+          fg: const Color(0xFF3B82F6)
+        );
       case 'completed':
-        return (bg: const Color(0xFF10B981).withOpacity(0.12),
-                fg: const Color(0xFF10B981));
+        return (
+          bg: const Color(0xFF10B981).withOpacity(0.12),
+          fg: const Color(0xFF10B981)
+        );
       case 'cancelled':
-        return (bg: const Color(0xFFEF4444).withOpacity(0.12),
-                fg: const Color(0xFFEF4444));
+        return (
+          bg: const Color(0xFFEF4444).withOpacity(0.12),
+          fg: const Color(0xFFEF4444)
+        );
       default:
-        return (bg: const Color(0xFFF59E0B).withOpacity(0.12),
-                fg: const Color(0xFFF59E0B));
+        return (
+          bg: const Color(0xFFF59E0B).withOpacity(0.12),
+          fg: const Color(0xFFF59E0B)
+        );
     }
   }
 
@@ -488,14 +505,20 @@ class TrackBookingController extends GetxController {
     switch (paymentStatus.toLowerCase()) {
       case 'paid':
       case 'full_paid':
-        return (bg: const Color(0xFF10B981).withOpacity(0.12),
-                fg: const Color(0xFF10B981));
+        return (
+          bg: const Color(0xFF10B981).withOpacity(0.12),
+          fg: const Color(0xFF10B981)
+        );
       case 'half_paid':
-        return (bg: const Color(0xFFF59E0B).withOpacity(0.12),
-                fg: const Color(0xFFF59E0B));
+        return (
+          bg: const Color(0xFFF59E0B).withOpacity(0.12),
+          fg: const Color(0xFFF59E0B)
+        );
       default:
-        return (bg: const Color(0xFFEF4444).withOpacity(0.12),
-                fg: const Color(0xFFEF4444));
+        return (
+          bg: const Color(0xFFEF4444).withOpacity(0.12),
+          fg: const Color(0xFFEF4444)
+        );
     }
   }
 

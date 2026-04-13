@@ -24,18 +24,21 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
   late final PatientDashboardController controller;
   late final LogoutController logoutController;
 
-  // ── Brand colors (Light Theme) ────────────────────────────────
-  static const Color _bg          = Color(0xFFFFFFFF);
-  static const Color _card        = Color(0xFFF6F8FA);
-  static const Color _teal        = Color(0xFF0EA5A0);
-  static const Color _border      = Color(0xFFD0D7DE);
+  static const Color _bg = Color(0xFFFFFFFF);
+  static const Color _card = Color(0xFFF6F8FA);
+  static const Color _teal = Color(0xFF0EA5A0);
+  static const Color _border = Color(0xFFD0D7DE);
   static const Color _textPrimary = Color(0xFF1A1F2E);
-  static const Color _textSec     = Color(0xFF6E7781);
+  static const Color _textSec = Color(0xFF6E7781);
+
+  // ── Gate thresholds ───────────────────────────────────────
+  static const int _rescheduleGateMinutes = 240; // 4 hours
+  static const int _cancelGateMinutes = 120; // 2 hours
 
   @override
   void initState() {
     super.initState();
-    controller       = Get.put(PatientDashboardController());
+    controller = Get.put(PatientDashboardController());
     logoutController = Get.put(LogoutController());
   }
 
@@ -145,19 +148,19 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
     IconData icon;
     Color color;
     if (n.title.contains('Booked') || n.title.contains('🎉')) {
-      icon  = Icons.check_circle_rounded;
+      icon = Icons.check_circle_rounded;
       color = const Color(0xFF10B981);
     } else if (n.title.contains('Tomorrow') || n.title.contains('📅')) {
-      icon  = Icons.calendar_today_rounded;
+      icon = Icons.calendar_today_rounded;
       color = _teal;
     } else if (n.title.contains('⏰') || n.title.contains('Reminder')) {
-      icon  = Icons.access_time_rounded;
+      icon = Icons.access_time_rounded;
       color = const Color(0xFFF59E0B);
     } else if (n.title.contains('Rescheduled') || n.title.contains('📅')) {
-      icon  = Icons.event_repeat_rounded;
+      icon = Icons.event_repeat_rounded;
       color = const Color(0xFF3B82F6);
     } else {
-      icon  = Icons.notifications_rounded;
+      icon = Icons.notifications_rounded;
       color = _teal;
     }
 
@@ -174,7 +177,8 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
     }
 
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       leading: Container(
         width: 44,
         height: 44,
@@ -203,7 +207,8 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
               overflow: TextOverflow.ellipsis),
           const SizedBox(height: 4),
           Text(timeAgo,
-              style: const TextStyle(fontSize: 11, color: Color(0xFF8B949E))),
+              style:
+                  const TextStyle(fontSize: 11, color: Color(0xFF8B949E))),
         ],
       ),
       trailing: !n.isRead
@@ -219,7 +224,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
 
   @override
   Widget build(BuildContext context) {
-    final size     = MediaQuery.of(context).size;
+    final size = MediaQuery.of(context).size;
     final isTablet = size.width > 600;
 
     return Scaffold(
@@ -271,72 +276,69 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
     );
   }
 
-
-
   Widget _buildHospitalBanner() {
-  return Obx(() {
-    final name = controller.selectedHospitalName.value;
-    if (name.isEmpty) return const SizedBox.shrink();
-    return GestureDetector(
-      onTap: () async {
-        final changed = await Get.to(
-          () => const NearbyHospitalMapScreen(isChanging: true),
-          transition: Transition.upToDown,
-        );
-        if (changed == true) {
-          // Reload with new hospital
-          controller.selectedHospitalId.value =
-              HospitalSelectionService.instance.selectedHospitalId;
-          controller.selectedHospitalName.value =
-              HospitalSelectionService.instance.selectedHospitalName;
-          controller.refresh();
-        }
-      },
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color:        const Color(0xFF0EA5A0).withOpacity(0.06),
-          borderRadius: BorderRadius.circular(12),
-          border:       Border.all(
-              color: const Color(0xFF0EA5A0).withOpacity(0.2)),
-        ),
-        child: Row(children: [
-          const Icon(Icons.local_hospital_rounded,
-              color: Color(0xFF0EA5A0), size: 16),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              name,
-              style: const TextStyle(
-                fontSize:   13,
-                fontWeight: FontWeight.w600,
-                color:      Color(0xFF0EA5A0),
+    return Obx(() {
+      final name = controller.selectedHospitalName.value;
+      if (name.isEmpty) return const SizedBox.shrink();
+      return GestureDetector(
+        onTap: () async {
+          final changed = await Get.to(
+            () => const NearbyHospitalMapScreen(isChanging: true),
+            transition: Transition.upToDown,
+          );
+          if (changed == true) {
+            controller.selectedHospitalId.value =
+                HospitalSelectionService.instance.selectedHospitalId;
+            controller.selectedHospitalName.value =
+                HospitalSelectionService.instance.selectedHospitalName;
+            controller.refresh();
+          }
+        },
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0EA5A0).withOpacity(0.06),
+            borderRadius: BorderRadius.circular(12),
+            border:
+                Border.all(color: const Color(0xFF0EA5A0).withOpacity(0.2)),
+          ),
+          child: Row(children: [
+            const Icon(Icons.local_hospital_rounded,
+                color: Color(0xFF0EA5A0), size: 16),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                name,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF0EA5A0),
+                ),
+                overflow: TextOverflow.ellipsis,
               ),
-              overflow: TextOverflow.ellipsis,
             ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color:        const Color(0xFF0EA5A0).withOpacity(0.12),
-              borderRadius: BorderRadius.circular(6),
+            const SizedBox(width: 8),
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0EA5A0).withOpacity(0.12),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: const Text('Change',
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF0EA5A0))),
             ),
-            child: const Text('Change',
-                style: TextStyle(
-                    fontSize:   11,
-                    fontWeight: FontWeight.w700,
-                    color:      Color(0xFF0EA5A0))),
-          ),
-        ]),
-      ),
-    );
-  });
-}
+          ]),
+        ),
+      );
+    });
+  }
 
-  // ── DRAWER ────────────────────────────────────────────────────
+  // ── DRAWER ────────────────────────────────────────────────
   Widget _buildDrawer(BuildContext context) {
     return Drawer(
       backgroundColor: _card,
@@ -394,45 +396,39 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
                 const SizedBox(height: 4),
                 _drawerItem(Icons.home_rounded, 'Home',
                     onTap: () => Get.back()),
-    _drawerItem(Icons.edit_outlined, 'Edit Profile',
-    onTap: () {
-      Get.back(); // close drawer
-      Get.to(() => EditProfileScreen())
-        ?.then((_) => controller.refresh()); // refresh dashboard on return
-    }),
+                _drawerItem(Icons.edit_outlined, 'Edit Profile', onTap: () {
+                  Get.back();
+                  Get.to(() => EditProfileScreen())
+                      ?.then((_) => controller.refresh());
+                }),
                 const SizedBox(height: 4),
                 _drawerSectionLabel('SERVICES'),
                 const SizedBox(height: 4),
                 _drawerItem(Icons.calendar_today_rounded, 'Book Appointment',
-                    accent: _teal,
-                    onTap: () {
-                      Get.back();
-                      controller.bookAppointment();
-                    }),
+                    accent: _teal, onTap: () {
+                  Get.back();
+                  controller.bookAppointment();
+                }),
                 _drawerItem(Icons.person_search_rounded, 'Find Doctor',
-                    accent: const Color(0xFF3B82F6),
-                    onTap: () {
-                      Get.back();
-                      controller.findDoctor();
-                    }),
+                    accent: const Color(0xFF3B82F6), onTap: () {
+                  Get.back();
+                  controller.findDoctor();
+                }),
                 _drawerItem(Icons.folder_shared_rounded, 'View Reports',
-                    accent: const Color(0xFF22C55E),
-                    onTap: () {
-                      Get.back();
-                      controller.viewReports();
-                    }),
+                    accent: const Color(0xFF22C55E), onTap: () {
+                  Get.back();
+                  controller.viewReports();
+                }),
                 _drawerItem(Icons.track_changes_rounded, 'Track Booking',
-                    accent: const Color(0xFFEF4444),
-                    onTap: () {
-                      Get.back();
-                      controller.trackBooking();
-                    }),
+                    accent: const Color(0xFFEF4444), onTap: () {
+                  Get.back();
+                  controller.trackBooking();
+                }),
                 _drawerItem(Icons.rate_review_rounded, 'Feedback & Reviews',
-                    accent: const Color(0xFFF59E0B),
-                    onTap: () {
-                      Get.back();
-                      Get.to(() => const FeedbackReviewScreen());
-                    }),
+                    accent: const Color(0xFFF59E0B), onTap: () {
+                  Get.back();
+                  Get.to(() => const FeedbackReviewScreen());
+                }),
                 const SizedBox(height: 4),
                 Divider(color: _border, thickness: 1),
                 const SizedBox(height: 4),
@@ -458,7 +454,8 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: ListTile(
         onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
         leading: hasAccent
             ? Container(
                 width: 36,
@@ -479,7 +476,8 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
         trailing: hasAccent
             ? Icon(Icons.arrow_forward_ios_rounded, size: 13, color: _textSec)
             : null,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         hoverColor: (accent ?? _teal).withOpacity(0.06),
         splashColor: (accent ?? _teal).withOpacity(0.08),
       ),
@@ -504,7 +502,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
     );
   }
 
-  // ── HEADER ───────────────────────────────────────────────────
+  // ── HEADER ───────────────────────────────────────────────
   Widget _buildHeader(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -615,7 +613,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
         ));
   }
 
-  // ── QUICK ACTIONS ────────────────────────────────────────────
+  // ── QUICK ACTIONS ────────────────────────────────────────
   Widget _buildQuickActions(BuildContext context, bool isTablet) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -630,9 +628,8 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
           crossAxisSpacing: 12,
           childAspectRatio: 1.1,
           children: [
-            _buildActionCard('Book\nAppointment',
-                Icons.calendar_today_rounded, _teal,
-                controller.bookAppointment),
+            _buildActionCard('Book\nAppointment', Icons.calendar_today_rounded,
+                _teal, controller.bookAppointment),
             _buildActionCard('Find\nDoctor', Icons.person_search_rounded,
                 const Color(0xFF3B82F6), controller.findDoctor),
             _buildActionCard('View\nReports', Icons.folder_shared_rounded,
@@ -697,14 +694,14 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // UPCOMING APPOINTMENTS  (with Reschedule button)
+  // UPCOMING APPOINTMENTS
   // ══════════════════════════════════════════════════════════════════════════
   Widget _buildUpcomingAppointments() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeaderWithAction('Upcoming Appointments', 'View All',
-            controller.viewAppointments),
+        _sectionHeaderWithAction(
+            'Upcoming Appointments', 'View All', controller.viewAppointments),
         const SizedBox(height: 12),
         Obx(() {
           if (controller.appointmentsLoading.value) return _loadingBox();
@@ -722,7 +719,6 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
             separatorBuilder: (_, __) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final apt = controller.upcomingAppointments[index];
-              // ✅ Pass the full map — _buildAppointmentCard now uses it for reschedule
               return _buildAppointmentCard(appointment: apt);
             },
           );
@@ -757,25 +753,50 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
     }
   }
 
-  // ── Updated appointment card with Reschedule button ───────────────────────
+  // ──────────────────────────────────────────────────────────
+  // APPOINTMENT CARD
+  // Uses real-time minutesUntil computed fresh every build —
+  // so the gate never goes stale while the app is open.
+  // ──────────────────────────────────────────────────────────
   Widget _buildAppointmentCard({required Map<String, dynamic> appointment}) {
-    final doctorName     = appointment['doctorName']     as String? ?? 'Doctor';
+    final doctorName = appointment['doctorName'] as String? ?? 'Doctor';
     final specialization = appointment['specialization'] as String? ?? '';
-    final date           = appointment['date']           as String? ?? '';
-    final time           = (appointment['time']          as String?)?.isNotEmpty == true
+    final date = appointment['date'] as String? ?? '';
+    final time = (appointment['time'] as String?)?.isNotEmpty == true
         ? appointment['time'] as String
         : appointment['timeSlot'] as String? ?? '';
-    final status         = appointment['status']         as String? ?? 'pending';
-    final refundStatus   = appointment['refundStatus']   as String? ?? 'none';
-    final amountPaid     = (appointment['amountPaid']    ?? 0).toDouble();
-    final appointmentId  = appointment['id']             as String? ?? '';
+    final status = appointment['status'] as String? ?? 'pending';
+    final refundStatus = appointment['refundStatus'] as String? ?? 'none';
+    final amountPaid = (appointment['amountPaid'] ?? 0).toDouble();
+    final appointmentId = appointment['id'] as String? ?? '';
+    final dateRaw = appointment['dateRaw'] as String? ?? '';
+    final timeSlot = appointment['timeSlot'] as String? ?? time;
 
     final colours = _statusColour(status);
-    final label   = status.isEmpty
+    final label = status.isEmpty
         ? 'Pending'
         : status[0].toUpperCase() + status.substring(1);
 
-    final canReschedule = _canReschedule(appointment);
+    // ── Real-time gate computation ─────────────────────────
+    // Called fresh every build so it never becomes stale.
+    final minutesUntil =
+        controller.minutesUntilAppointment(dateRaw, timeSlot);
+
+    // Reschedule: allowed if status/count OK AND > 4 hours away
+    final canReschedule = _quickCanReschedule(appointment);
+    final rescheduleBlocked =
+        canReschedule && minutesUntil >= 0 && minutesUntil <= _rescheduleGateMinutes;
+    final rescheduleActive =
+        canReschedule && minutesUntil > _rescheduleGateMinutes;
+
+    // Cancel: allowed if not already cancelled/completed AND > 2 hours away
+    final canCancel = _quickCanCancel(appointment);
+    final cancelBlocked =
+        canCancel && minutesUntil >= 0 && minutesUntil <= _cancelGateMinutes;
+    final cancelActive =
+        canCancel && minutesUntil > _cancelGateMinutes;
+
+    final showActions = canReschedule || canCancel;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -793,7 +814,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Doctor info row ─────────────────────────────────────────────
+          // ── Doctor info row ──────────────────────────────
           Row(
             children: [
               Container(
@@ -804,8 +825,8 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: _teal.withOpacity(0.2)),
                 ),
-                child: const Icon(Icons.person_rounded,
-                    color: _teal, size: 26),
+                child:
+                    const Icon(Icons.person_rounded, color: _teal, size: 26),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -819,30 +840,30 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
                             color: _textPrimary)),
                     const SizedBox(height: 3),
                     Text(specialization,
-                        style: const TextStyle(
-                            fontSize: 12, color: _textSec)),
+                        style:
+                            const TextStyle(fontSize: 12, color: _textSec)),
                     const SizedBox(height: 7),
                     Row(children: [
                       const Icon(Icons.calendar_today_rounded,
                           size: 12, color: _textSec),
                       const SizedBox(width: 4),
                       Text(date,
-                          style: const TextStyle(
-                              fontSize: 11, color: _textSec)),
+                          style:
+                              const TextStyle(fontSize: 11, color: _textSec)),
                       const SizedBox(width: 10),
                       const Icon(Icons.access_time_rounded,
                           size: 12, color: _textSec),
                       const SizedBox(width: 4),
                       Text(time,
-                          style: const TextStyle(
-                              fontSize: 11, color: _textSec)),
+                          style:
+                              const TextStyle(fontSize: 11, color: _textSec)),
                     ]),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 5),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: colours.bg,
                   borderRadius: BorderRadius.circular(8),
@@ -856,79 +877,75 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
             ],
           ),
 
-          // ── Refund banners (unchanged) ──────────────────────────────────
+          // ── Refund banners ───────────────────────────────
           if (refundStatus == 'requested') ...[
             const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF59E0B).withOpacity(0.08),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                    color: const Color(0xFFF59E0B).withOpacity(0.3)),
-              ),
-              child: Row(children: [
-                const Icon(Icons.currency_rupee,
-                    size: 15, color: Color(0xFFF59E0B)),
-                const SizedBox(width: 8),
-                Text(
+            _refundBanner(
+              color: const Color(0xFFF59E0B),
+              icon: Icons.currency_rupee,
+              text:
                   'Refund of ₹${amountPaid.toStringAsFixed(0)} is being processed',
-                  style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFFF59E0B),
-                      fontWeight: FontWeight.w600),
-                ),
-              ]),
             ),
           ] else if (refundStatus == 'completed') ...[
             const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFF22C55E).withOpacity(0.08),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                    color: const Color(0xFF22C55E).withOpacity(0.3)),
-              ),
-              child: Row(children: [
-                const Icon(Icons.check_circle_rounded,
-                    size: 15, color: Color(0xFF22C55E)),
-                const SizedBox(width: 8),
-                Text(
+            _refundBanner(
+              color: const Color(0xFF22C55E),
+              icon: Icons.check_circle_rounded,
+              text:
                   '₹${amountPaid.toStringAsFixed(0)} refund has been credited to your account',
-                  style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF22C55E),
-                      fontWeight: FontWeight.w600),
-                ),
-              ]),
             ),
           ],
 
-          // ── RESCHEDULE BUTTON ───────────────────────────────────────────
-          if (canReschedule) ...[
+          // ── Gate Info Banner ─────────────────────────────
+          // Shows a single informational bar when either action
+          // is blocked due to time, so the patient always knows why.
+          if ((rescheduleBlocked || cancelBlocked) &&
+              minutesUntil >= 0) ...[
+            const SizedBox(height: 12),
+            _gateInfoBanner(minutesUntil),
+          ],
+
+          // ── Action Buttons ───────────────────────────────
+          if (showActions) ...[
             const SizedBox(height: 14),
             const Divider(height: 1, color: Color(0xFFD0D7DE)),
             const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => _onReschedulePressed(
-                    appointment, appointmentId),
-                icon: const Icon(Icons.event_repeat_rounded, size: 16),
-                label: const Text('Reschedule'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: _teal,
-                  side: const BorderSide(color: _teal, width: 1.5),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  textStyle: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-              ),
+            Row(
+              children: [
+                // ── CANCEL BUTTON ──────────────────────────
+                if (canCancel) ...[
+                  Expanded(
+                    child: cancelActive
+                        ? _cancelButton(appointment, appointmentId)
+                        : _lockedButton(
+                            icon: Icons.lock_clock_rounded,
+                            label: cancelBlocked && minutesUntil <= 0
+                                ? 'Time passed'
+                                : 'Cancel locked',
+                            tooltip:
+                                'Cancellation locked within 2 hrs of appointment',
+                            color: const Color(0xFFEF4444),
+                          ),
+                  ),
+                  if (canReschedule) const SizedBox(width: 10),
+                ],
+
+                // ── RESCHEDULE BUTTON ──────────────────────
+                if (canReschedule)
+                  Expanded(
+                    child: rescheduleActive
+                        ? _rescheduleButton(appointment, appointmentId)
+                        : _lockedButton(
+                            icon: Icons.lock_clock_rounded,
+                            label: rescheduleBlocked && minutesUntil <= 0
+                                ? 'Time passed'
+                                : 'Reschedule locked',
+                            tooltip:
+                                'Rescheduling locked within 4 hrs of appointment',
+                            color: _teal,
+                          ),
+                  ),
+              ],
             ),
           ],
         ],
@@ -936,8 +953,154 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
     );
   }
 
-  // ── Reschedule eligibility (quick UI-level check) ─────────────────────────
-  bool _canReschedule(Map<String, dynamic> apt) {
+  // ── Gate info banner (shown when ANY action is time-locked) ──────────────
+  Widget _gateInfoBanner(int minutesUntil) {
+    final h = minutesUntil ~/ 60;
+    final m = minutesUntil % 60;
+    final timeLabel =
+        h > 0 ? '$h hr ${m > 0 ? '$m min' : ''}' : '$m min';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF59E0B).withOpacity(0.07),
+        borderRadius: BorderRadius.circular(10),
+        border:
+            Border.all(color: const Color(0xFFF59E0B).withOpacity(0.25)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.info_outline_rounded,
+              size: 15, color: Color(0xFFF59E0B)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: RichText(
+              text: TextSpan(
+                style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFFB45309),
+                    height: 1.4),
+                children: [
+                  const TextSpan(
+                      text: 'Appointment in ',
+                      style: TextStyle(fontWeight: FontWeight.w500)),
+                  TextSpan(
+                      text: timeLabel,
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const TextSpan(
+                      text:
+                          '. Cancellation is locked within 2 hrs · Rescheduling is locked within 4 hrs.'),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Refund banner helper ──────────────────────────────────
+  Widget _refundBanner(
+      {required Color color,
+      required IconData icon,
+      required String text}) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withOpacity(0.3)),
+      ),
+      child: Row(children: [
+        Icon(icon, size: 15, color: color),
+        const SizedBox(width: 8),
+        Text(text,
+            style: TextStyle(
+                fontSize: 12, color: color, fontWeight: FontWeight.w600)),
+      ]),
+    );
+  }
+
+  // ── Locked (greyed) button ────────────────────────────────
+  Widget _lockedButton({
+    required IconData icon,
+    required String label,
+    required String tooltip,
+    required Color color,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: Container(
+        padding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFF6E7781).withOpacity(0.07),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+              color: const Color(0xFF6E7781).withOpacity(0.2)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 14, color: _textSec),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(label,
+                  style: const TextStyle(
+                      fontSize: 12,
+                      color: _textSec,
+                      fontWeight: FontWeight.w500),
+                  overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Active cancel button ──────────────────────────────────
+  Widget _cancelButton(
+      Map<String, dynamic> appointment, String appointmentId) {
+    return OutlinedButton.icon(
+      onPressed: () => _onCancelPressed(appointment, appointmentId),
+      icon: const Icon(Icons.cancel_outlined, size: 16),
+      label: const Text('Cancel'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: const Color(0xFFEF4444),
+        side: const BorderSide(color: Color(0xFFEF4444), width: 1.5),
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        textStyle:
+            const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+
+  // ── Active reschedule button ──────────────────────────────
+  Widget _rescheduleButton(
+      Map<String, dynamic> appointment, String appointmentId) {
+    return OutlinedButton.icon(
+      onPressed: () => _onReschedulePressed(appointment, appointmentId),
+      icon: const Icon(Icons.event_repeat_rounded, size: 16),
+      label: const Text('Reschedule'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: _teal,
+        side: const BorderSide(color: _teal, width: 1.5),
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        textStyle:
+            const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+
+  // ── Quick eligibility checks (status/count only, no time gate) ───────────
+  // Time gate is handled separately in the UI above for UX clarity.
+  bool _quickCanReschedule(Map<String, dynamic> apt) {
     final status = (apt['status'] as String? ?? '').toLowerCase();
     if (status == 'cancelled' ||
         status == 'completed' ||
@@ -947,49 +1110,181 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
     return true;
   }
 
-  // ── Reschedule button pressed ─────────────────────────────────────────────
-  Future<void> _onReschedulePressed(
+  bool _quickCanCancel(Map<String, dynamic> apt) {
+    final status = (apt['status'] as String? ?? '').toLowerCase();
+    if (status == 'cancelled' || status == 'completed') return false;
+    return true;
+  }
+
+  // ── Cancel pressed ────────────────────────────────────────
+  Future<void> _onCancelPressed(
       Map<String, dynamic> apt, String appointmentId) async {
-    // Fetch full appointment from Firestore (map may be missing doctorId etc.)
-    final fullAppt = await _fetchFullAppointment(appointmentId);
-    if (fullAppt == null) return;
+    final dateRaw  = apt['dateRaw']  as String? ?? apt['date']     as String? ?? '';
+    final timeSlot = apt['timeSlot'] as String? ?? apt['time']     as String? ?? '';
+    final minutesUntil = controller.minutesUntilAppointment(dateRaw, timeSlot);
 
-    // Full eligibility check via controller
-    final tempCtrl = RescheduleController();
-    final error    = await tempCtrl.checkEligibility(fullAppt);
-
+    // ── Gate check ────────────────────────────────────────────
+    final error = controller.cancellationEligibilityError(apt, minutesUntil);
     if (error != null) {
-      Get.dialog(AlertDialog(
-        backgroundColor: _card,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16)),
-        title: const Text('Cannot Reschedule',
-            style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: _textPrimary)),
-        content: Text(error,
-            style: const TextStyle(fontSize: 13, color: _textSec)),
-        actions: [
-          ElevatedButton(
-            onPressed: () => Get.back(),
-            style: ElevatedButton.styleFrom(
-                backgroundColor: _teal,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10))),
-            child: const Text('OK'),
-          ),
-        ],
-      ));
+      _showBlockedDialog(
+        icon:      Icons.lock_clock_rounded,
+        iconColor: const Color(0xFFEF4444),
+        title:     'Cannot Cancel',
+        message:   error,
+      );
       return;
     }
 
-    // Navigate to reschedule screen, refresh dashboard on return
+    final double amountPaid = apt['amountPaid'] as double? ?? 0;
+
+    // ── Confirmation dialog — identical to TrackBookingScreen ─
+    final confirmed = await Get.dialog<bool>(
+      Dialog(
+        backgroundColor: _card,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16)),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Circle icon — same as TrackBooking
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEF4444).withOpacity(0.10),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                      color: const Color(0xFFEF4444).withOpacity(0.25)),
+                ),
+                child: const Icon(Icons.cancel_outlined,
+                    color: Color(0xFFEF4444), size: 32),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Cancel Appointment?',
+                style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: _textPrimary),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                amountPaid > 0
+                    ? 'Your token will be voided and a refund of '
+                      '₹${amountPaid.toStringAsFixed(0)} will be processed '
+                      'by the admin.'
+                      'The admin will notify you once the refund is credited.'
+                    : 'Are you sure you want to cancel this appointment?\n\n'
+                      'This action cannot be undone.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 13, color: _textSec, height: 1.5),
+              ),
+              const SizedBox(height: 24),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Get.back(result: false),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _textSec,
+                      side: const BorderSide(color: _border),
+                      padding:
+                          const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    child: const Text('Keep It',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () => Get.back(result: true),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFEF4444),
+                      foregroundColor: Colors.white,
+                      padding:
+                          const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                      elevation: 0,
+                    ),
+                    child: const Text('Yes, Cancel',
+                        style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    // ── Perform cancellation ──────────────────────────────────
+    final success = await controller.cancelAppointment(appointmentId);
+
+    if (success) {
+      Get.snackbar(
+        '✅ Appointment Cancelled',
+        amountPaid > 0
+            ? 'Your appointment has been cancelled. The admin will notify '
+              'you once your refund of ₹${amountPaid.toStringAsFixed(0)} is credited.'
+            : 'Your appointment has been cancelled successfully.',
+        snackPosition:   SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFF22C55E).withOpacity(0.12),
+        colorText:       const Color(0xFF22C55E),
+        margin:          const EdgeInsets.all(16),
+        borderRadius:    12,
+        duration:        const Duration(seconds: 5),
+        icon: const Icon(Icons.check_circle_rounded,
+            color: Color(0xFF22C55E)),
+      );
+    } else {
+      Get.snackbar(
+        'Error',
+        'Could not cancel appointment. Please try again.',
+        snackPosition:   SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFFEF4444).withOpacity(0.12),
+        colorText:       const Color(0xFFEF4444),
+        margin:          const EdgeInsets.all(16),
+        borderRadius:    12,
+      );
+    }
+  }
+
+  // ── Reschedule pressed ────────────────────────────────────
+  Future<void> _onReschedulePressed(
+      Map<String, dynamic> apt, String appointmentId) async {
+    final dateRaw = apt['dateRaw'] as String? ?? apt['date'] as String? ?? '';
+    final timeSlot = apt['timeSlot'] as String? ?? apt['time'] as String? ?? '';
+    final minutesUntil =
+        controller.minutesUntilAppointment(dateRaw, timeSlot);
+
+    // Full gate check
+    final error =
+        controller.rescheduleEligibilityError(apt, minutesUntil);
+    if (error != null) {
+      _showBlockedDialog(
+        icon: Icons.lock_clock_rounded,
+        iconColor: const Color(0xFFF59E0B),
+        title: 'Cannot Reschedule',
+        message: error,
+      );
+      return;
+    }
+
+    // Fetch full appointment doc from Firestore
+    final fullAppt = await _fetchFullAppointment(appointmentId);
+    if (fullAppt == null) return;
+
     Get.to(
       () => RescheduleScreen(
-        appointment:   fullAppt,
+        appointment: fullAppt,
         appointmentId: appointmentId,
       ),
       transition: Transition.rightToLeft,
@@ -997,7 +1292,43 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
     )?.then((_) => controller.refresh());
   }
 
-  /// Fetches the full appointment document from Firestore
+  void _showBlockedDialog({
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required String message,
+  }) {
+    Get.dialog(AlertDialog(
+      backgroundColor: _card,
+      shape:
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: Row(children: [
+        Icon(icon, color: iconColor, size: 22),
+        const SizedBox(width: 10),
+        Text(title,
+            style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: _textPrimary)),
+      ]),
+      content: Text(message,
+          style: const TextStyle(
+              fontSize: 13, color: _textSec, height: 1.5)),
+      actions: [
+        ElevatedButton(
+          onPressed: () => Get.back(),
+          style: ElevatedButton.styleFrom(
+              backgroundColor: _teal,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10))),
+          child: const Text('OK'),
+        ),
+      ],
+    ));
+  }
+
   Future<Map<String, dynamic>?> _fetchFullAppointment(String id) async {
     if (id.isEmpty) return null;
     try {
@@ -1015,7 +1346,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
     }
   }
 
-  // ── REPORTS ──────────────────────────────────────────────────
+  // ── REPORTS ──────────────────────────────────────────────
   Widget _buildReports() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1044,8 +1375,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
               physics: const NeverScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               itemCount: preview.length,
-              separatorBuilder: (_, __) =>
-                  Divider(height: 24, color: _border),
+              separatorBuilder: (_, __) => Divider(height: 24, color: _border),
               itemBuilder: (context, index) =>
                   _buildReportTile(preview[index]),
             ),
@@ -1057,9 +1387,9 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
 
   Widget _buildReportTile(Map<String, dynamic> report) {
     final fileType = report['fileType'] as String? ?? '';
-    final icon     = controller.getReportIcon(fileType);
-    final color    = controller.getReportColor(fileType);
-    final fileUrl  = report['fileUrl'] as String? ?? '';
+    final icon = controller.getReportIcon(fileType);
+    final color = controller.getReportColor(fileType);
+    final fileUrl = report['fileUrl'] as String? ?? '';
 
     return Row(
       children: [
@@ -1094,8 +1424,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
           ),
         ),
         IconButton(
-          icon: const Icon(Icons.open_in_new_rounded,
-              size: 18, color: _teal),
+          icon: const Icon(Icons.open_in_new_rounded, size: 18, color: _teal),
           onPressed: () async {
             if (fileUrl.isNotEmpty) {
               try {
@@ -1116,8 +1445,8 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
                       ),
                       const SizedBox(height: 12),
                       SelectableText(fileUrl,
-                          style: const TextStyle(
-                              fontSize: 12, color: _teal)),
+                          style:
+                              const TextStyle(fontSize: 12, color: _teal)),
                     ],
                   ),
                   actions: [
@@ -1135,13 +1464,13 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
     );
   }
 
-  // ── MEDICAL HISTORY ──────────────────────────────────────────
+  // ── MEDICAL HISTORY ──────────────────────────────────────
   Widget _buildMedicalHistory() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeaderWithAction('Medical History', 'View All',
-            controller.viewMedicalHistory),
+        _sectionHeaderWithAction(
+            'Medical History', 'View All', controller.viewMedicalHistory),
         const SizedBox(height: 12),
         Obx(() {
           if (controller.historyLoading.value) return _loadingBox();
@@ -1163,8 +1492,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
               physics: const NeverScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               itemCount: controller.medicalHistory.length,
-              separatorBuilder: (_, __) =>
-                  Divider(height: 24, color: _border),
+              separatorBuilder: (_, __) => Divider(height: 24, color: _border),
               itemBuilder: (context, index) {
                 final record = controller.medicalHistory[index];
                 return _buildHistoryItem(
@@ -1206,21 +1534,19 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
                       color: _textPrimary)),
               const SizedBox(height: 2),
               Text(date,
-                  style:
-                      const TextStyle(fontSize: 12, color: _textSec)),
+                  style: const TextStyle(fontSize: 12, color: _textSec)),
             ],
           ),
         ),
         IconButton(
-          icon: const Icon(Icons.download_rounded,
-              size: 18, color: _textSec),
+          icon: const Icon(Icons.download_rounded, size: 18, color: _textSec),
           onPressed: () {},
         ),
       ],
     );
   }
 
-  // ── FEEDBACK SECTION ─────────────────────────────────────────
+  // ── FEEDBACK SECTION ─────────────────────────────────────
   Widget _buildFeedbackSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1277,9 +1603,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
                         Text(
                           'Rate your doctors and help others make better health decisions.',
                           style: TextStyle(
-                              fontSize: 12,
-                              color: _textSec,
-                              height: 1.4),
+                              fontSize: 12, color: _textSec, height: 1.4),
                         ),
                       ],
                     ),
@@ -1338,7 +1662,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen>
     );
   }
 
-  // ── HELPERS ──────────────────────────────────────────────────
+  // ── HELPERS ──────────────────────────────────────────────
   Widget _sectionTitle(String title) => Text(title,
       style: const TextStyle(
           fontSize: 15,

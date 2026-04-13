@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:medimeet_app/viewmodels/nurse_registeration_controller.dart';
-import 'package:medimeet_app/services/hospital_data.dart';
 
 class NurseRegistrationScreen extends StatefulWidget {
   const NurseRegistrationScreen({Key? key}) : super(key: key);
@@ -20,7 +19,6 @@ class _NurseRegistrationScreenState extends State<NurseRegistrationScreen> {
   late final TextEditingController _licenseCtrl;
   late final TextEditingController _hospitalCtrl;
 
-  // ── Brand colors ──────────────────────────────────────────────
   static const Color _bg            = Color(0xFFFFFFFF);
   static const Color _card          = Color(0xFFF6F8FA);
   static const Color _teal          = Color(0xFF0EA5A0);
@@ -60,13 +58,11 @@ class _NurseRegistrationScreenState extends State<NurseRegistrationScreen> {
     super.dispose();
   }
 
-  // ─────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     final size     = MediaQuery.of(context).size;
     final isTablet = size.width > 600;
 
-    // FIX: Top-level Obx switches between hospital picker and main form
     return Scaffold(
       backgroundColor: _bg,
       body: Obx(() {
@@ -77,27 +73,27 @@ class _NurseRegistrationScreenState extends State<NurseRegistrationScreen> {
           children: [
             Positioned(
               top: -60, right: -80,
-              child: _GlowOrb(color: _nurseAccent.withOpacity(0.06), size: 240),
+              child: _GlowOrb(
+                  color: _nurseAccent.withOpacity(0.06), size: 240),
             ),
             Positioned(
               bottom: -80, left: -60,
-              child: _GlowOrb(color: _teal.withOpacity(0.05), size: 220),
+              child: _GlowOrb(
+                  color: _teal.withOpacity(0.05), size: 220),
             ),
             SafeArea(
-              child: Column(
-                children: [
-                  _buildHeader(),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: isTablet ? size.width * 0.2 : 16,
-                        vertical: 16,
-                      ),
-                      child: _buildRegistrationCard(isTablet),
+              child: Column(children: [
+                _buildHeader(),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isTablet ? size.width * 0.2 : 16,
+                      vertical: 16,
                     ),
+                    child: _buildRegistrationCard(isTablet),
                   ),
-                ],
-              ),
+                ),
+              ]),
             ),
           ],
         );
@@ -105,7 +101,6 @@ class _NurseRegistrationScreenState extends State<NurseRegistrationScreen> {
     );
   }
 
-  // ── HEADER ────────────────────────────────────────────────────
   Widget _buildHeader() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -147,11 +142,11 @@ class _NurseRegistrationScreenState extends State<NurseRegistrationScreen> {
     );
   }
 
-  // ── CARD ──────────────────────────────────────────────────────
   Widget _buildRegistrationCard(bool isTablet) {
     return Container(
       width: double.infinity,
-      constraints: BoxConstraints(maxWidth: isTablet ? 500 : double.infinity),
+      constraints: BoxConstraints(
+          maxWidth: isTablet ? 500 : double.infinity),
       decoration: BoxDecoration(
         color: _card,
         borderRadius: BorderRadius.circular(24),
@@ -182,8 +177,6 @@ class _NurseRegistrationScreenState extends State<NurseRegistrationScreen> {
           const SizedBox(height: 16),
           _buildQualificationDropdown(),
           const SizedBox(height: 16),
-
-          // ── Hospital Picker ──────────────────────────────────
           _buildHospitalPickerField(),
 
           const SizedBox(height: 32),
@@ -207,49 +200,69 @@ class _NurseRegistrationScreenState extends State<NurseRegistrationScreen> {
           final selected     = controller.selectedHospitalName.value;
           final district     = controller.selectedDistrict.value;
           final hasSelection = selected.isNotEmpty;
+          final isLoading    = controller.isLoadingHospitals.value;
+
           return GestureDetector(
-            onTap: controller.openHospitalPicker,
+            onTap: isLoading ? null : controller.openHospitalPicker,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
                 color: _fieldBg,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: hasSelection ? _nurseAccent.withOpacity(0.5) : _border,
+                  color: hasSelection
+                      ? _nurseAccent.withOpacity(0.5) : _border,
                   width: hasSelection ? 1.5 : 1.0,
                 ),
               ),
               child: Row(children: [
-                Icon(
-                  hasSelection
-                      ? Icons.local_hospital_rounded
-                      : Icons.search_rounded,
-                  size: 16,
-                  color: hasSelection ? _nurseAccent : _textSecondary,
-                ),
+                isLoading
+                    ? const SizedBox(
+                        width: 16, height: 16,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                                _nurseAccent)),
+                      )
+                    : Icon(
+                        hasSelection
+                            ? Icons.local_hospital_rounded
+                            : Icons.search_rounded,
+                        size: 16,
+                        color: hasSelection
+                            ? _nurseAccent : _textSecondary,
+                      ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: hasSelection
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(selected,
-                                style: const TextStyle(fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: _textPrimary),
-                                overflow: TextOverflow.ellipsis),
-                            if (district.isNotEmpty)
-                              Text(district,
-                                  style: const TextStyle(
-                                      fontSize: 11, color: _textSecondary)),
-                          ],
-                        )
-                      : const Text(
-                          'Select your hospital from Kerala directory',
-                          style: TextStyle(fontSize: 13, color: _textSecondary)),
+                  child: isLoading
+                      ? const Text('Loading registered hospitals…',
+                          style: TextStyle(
+                              fontSize: 13, color: _textSecondary))
+                      : hasSelection
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(selected,
+                                    style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: _textPrimary),
+                                    overflow: TextOverflow.ellipsis),
+                                if (district.isNotEmpty)
+                                  Text(district,
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          color: _textSecondary)),
+                              ],
+                            )
+                          : const Text(
+                              'Select your registered hospital',
+                              style: TextStyle(
+                                  fontSize: 13, color: _textSecondary)),
                 ),
-                if (hasSelection)
+                if (!isLoading && hasSelection)
                   GestureDetector(
                     onTap: () {
                       controller.selectedHospitalName.value = '';
@@ -262,7 +275,7 @@ class _NurseRegistrationScreenState extends State<NurseRegistrationScreen> {
                           size: 16, color: _textSecondary),
                     ),
                   )
-                else
+                else if (!isLoading)
                   const Icon(Icons.keyboard_arrow_down_rounded,
                       size: 18, color: _textSecondary),
               ]),
@@ -283,7 +296,8 @@ class _NurseRegistrationScreenState extends State<NurseRegistrationScreen> {
     ]);
   }
 
-  Widget _buildTextField(String label, TextEditingController ctrl, String hint,
+  Widget _buildTextField(String label, TextEditingController ctrl,
+      String hint,
       {bool isPassword = false,
        TextInputType keyboardType = TextInputType.text}) {
     return Column(
@@ -304,7 +318,8 @@ class _NurseRegistrationScreenState extends State<NurseRegistrationScreen> {
             style: const TextStyle(fontSize: 14, color: _textPrimary),
             decoration: InputDecoration(
               hintText:       hint,
-              hintStyle:      const TextStyle(color: _textSecondary, fontSize: 14),
+              hintStyle:      const TextStyle(
+                  color: _textSecondary, fontSize: 14),
               border:         InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16, vertical: 12),
@@ -315,11 +330,8 @@ class _NurseRegistrationScreenState extends State<NurseRegistrationScreen> {
     );
   }
 
-  // ── QUALIFICATION DROPDOWN ────────────────────────────────────
-  // FIX: Obx only observes selectedQualification — qualifications list
-  // is a plain List so it's read outside Obx
   Widget _buildQualificationDropdown() {
-    final items = controller.qualifications; // plain list — read outside Obx
+    final items = controller.qualifications;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -328,9 +340,10 @@ class _NurseRegistrationScreenState extends State<NurseRegistrationScreen> {
                 color: _textLabel)),
         const SizedBox(height: 8),
         Obx(() {
-          final currentValue = controller.selectedQualification.value.isEmpty
-              ? null
-              : controller.selectedQualification.value;
+          final currentValue =
+              controller.selectedQualification.value.isEmpty
+                  ? null
+                  : controller.selectedQualification.value;
           return Container(
             decoration: BoxDecoration(color: _fieldBg,
                 borderRadius: BorderRadius.circular(10),
@@ -338,20 +351,23 @@ class _NurseRegistrationScreenState extends State<NurseRegistrationScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<String>(
-                value:        currentValue,
-                isExpanded:   true,
+                value:         currentValue,
+                isExpanded:    true,
                 dropdownColor: Colors.white,
                 hint: const Text('Select qualification',
-                    style: TextStyle(color: _textSecondary, fontSize: 14)),
+                    style: TextStyle(
+                        color: _textSecondary, fontSize: 14)),
                 icon: const Icon(Icons.keyboard_arrow_down_rounded,
                     color: _textSecondary),
-                style: const TextStyle(fontSize: 14, color: _textPrimary),
+                style: const TextStyle(
+                    fontSize: 14, color: _textPrimary),
                 items: items.map((v) => DropdownMenuItem(
                     value: v,
                     child: Text(v,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: 13, color: _textPrimary)))).toList(),
+                            fontSize: 13,
+                            color: _textPrimary)))).toList(),
                 onChanged: controller.setQualification,
               ),
             ),
@@ -365,7 +381,8 @@ class _NurseRegistrationScreenState extends State<NurseRegistrationScreen> {
     return Obx(() => SizedBox(
       width: double.infinity, height: 52,
       child: ElevatedButton(
-        onPressed: controller.isLoading.value ? null : controller.register,
+        onPressed:
+            controller.isLoading.value ? null : controller.register,
         style: ElevatedButton.styleFrom(
           backgroundColor: _teal,
           foregroundColor: Colors.white,
@@ -377,28 +394,30 @@ class _NurseRegistrationScreenState extends State<NurseRegistrationScreen> {
         child: controller.isLoading.value
             ? const SizedBox(height: 20, width: 20,
                 child: CircularProgressIndicator(strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white)))
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                        Colors.white)))
             : const Text('COMPLETE REGISTRATION',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5)),
+                style: TextStyle(fontSize: 14,
+                    fontWeight: FontWeight.w700, letterSpacing: 0.5)),
       ),
     ));
   }
 }
 
 // ═════════════════════════════════════════════════════════════
-// HOSPITAL PICKER OVERLAY (nurse-themed — pink accent)
+// HOSPITAL PICKER OVERLAY
+// Now uses Map<String, dynamic> from Firestore
 // ═════════════════════════════════════════════════════════════
 class _NurseHospitalPickerOverlay extends StatelessWidget {
   const _NurseHospitalPickerOverlay({required this.controller});
   final NurseRegistrationController controller;
 
-  static const Color _bg          = Color(0xFFFFFFFF);
-  static const Color _card        = Color(0xFFF6F8FA);
-  static const Color _accent      = Color(0xFFEC4899);  // nurse pink
-  static const Color _border      = Color(0xFFD0D7DE);
-  static const Color _textP       = Color(0xFF1A1F2E);
-  static const Color _textS       = Color(0xFF6E7781);
+  static const Color _bg     = Color(0xFFFFFFFF);
+  static const Color _card   = Color(0xFFF6F8FA);
+  static const Color _accent = Color(0xFFEC4899);
+  static const Color _border = Color(0xFFD0D7DE);
+  static const Color _textP  = Color(0xFF1A1F2E);
+  static const Color _textS  = Color(0xFF6E7781);
 
   @override
   Widget build(BuildContext context) {
@@ -425,17 +444,21 @@ class _NurseHospitalPickerOverlay extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
+              Expanded(
+                child: Obx(() => Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Select Your Hospital',
+                    const Text('Select Your Hospital',
                         style: TextStyle(fontSize: 16,
-                            fontWeight: FontWeight.w700, color: _textP)),
-                    Text('Kerala hospital directory — 890 hospitals',
-                        style: TextStyle(fontSize: 11, color: _textS)),
+                            fontWeight: FontWeight.w700,
+                            color: _textP)),
+                    Text(
+                      '${controller.registeredHospitals.length} registered hospital(s)',
+                      style: const TextStyle(
+                          fontSize: 11, color: _textS),
+                    ),
                   ],
-                ),
+                )),
               ),
             ]),
           ),
@@ -452,7 +475,8 @@ class _NurseHospitalPickerOverlay extends StatelessWidget {
               ),
               child: TextField(
                 autofocus: true,
-                onChanged: (v) => controller.hospitalSearchQuery.value = v,
+                onChanged: (v) =>
+                    controller.hospitalSearchQuery.value = v,
                 style: const TextStyle(color: _textP, fontSize: 14),
                 decoration: const InputDecoration(
                   hintText:   'Search hospital name…',
@@ -473,18 +497,20 @@ class _NurseHospitalPickerOverlay extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: SizedBox(
               height: 32,
-              // FIX: districtList is plain list — read outside Obx
               child: Obx(() {
                 final currentFilter = controller.districtFilter.value;
+                final districts     = controller.districtList;
                 return ListView.separated(
                   scrollDirection: Axis.horizontal,
-                  itemCount: controller.districtList.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemCount: districts.length,
+                  separatorBuilder: (_, __) =>
+                      const SizedBox(width: 8),
                   itemBuilder: (_, i) {
-                    final d   = controller.districtList[i];
+                    final d   = districts[i];
                     final sel = currentFilter == d;
                     return GestureDetector(
-                      onTap: () => controller.districtFilter.value = d,
+                      onTap: () =>
+                          controller.districtFilter.value = d,
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 150),
                         padding: const EdgeInsets.symmetric(
@@ -498,7 +524,8 @@ class _NurseHospitalPickerOverlay extends StatelessWidget {
                         child: Text(d,
                             style: TextStyle(fontSize: 12,
                                 fontWeight: FontWeight.w500,
-                                color: sel ? Colors.white : _textS)),
+                                color: sel
+                                    ? Colors.white : _textS)),
                       ),
                     );
                   },
@@ -514,27 +541,60 @@ class _NurseHospitalPickerOverlay extends StatelessWidget {
             child: Container(
               color: _bg,
               child: Obx(() {
-                final hospitals = controller.filteredHospitals;
-                if (hospitals.isEmpty) {
+                // Loading state
+                if (controller.isLoadingHospitals.value) {
                   return const Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.search_off_rounded,
-                            size: 48, color: Color(0xFFD0D7DE)),
-                        SizedBox(height: 12),
-                        Text('No hospitals found',
-                            style: TextStyle(fontSize: 14, color: _textS)),
+                        CircularProgressIndicator(
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(_accent)),
+                        SizedBox(height: 16),
+                        Text('Loading registered hospitals…',
+                            style: TextStyle(
+                                fontSize: 13, color: _textS)),
                       ],
                     ),
                   );
                 }
+
+                final hospitals = controller.filteredHospitals;
+
+                // Empty state
+                if (hospitals.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.local_hospital_outlined,
+                            size: 48, color: Color(0xFFD0D7DE)),
+                        const SizedBox(height: 12),
+                        Text(
+                          controller.registeredHospitals.isEmpty
+                              ? 'No hospitals have registered yet.'
+                              : 'No hospitals found for your search.',
+                          style: const TextStyle(
+                              fontSize: 14, color: _textS),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                // Hospital list — Map<String, dynamic>
                 return ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                   itemCount: hospitals.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  separatorBuilder: (_, __) =>
+                      const SizedBox(height: 8),
                   itemBuilder: (_, i) {
-                    final h = hospitals[i];
+                    final h        = hospitals[i];
+                    final name     = h['name']     ?? '';
+                    final district = h['district'] ?? '';
+                    final address  = h['address']  ?? '';
+
                     return GestureDetector(
                       onTap: () => controller.selectHospital(h),
                       child: Container(
@@ -553,40 +613,36 @@ class _NurseHospitalPickerOverlay extends StatelessWidget {
                               border: Border.all(
                                   color: _accent.withOpacity(0.2)),
                             ),
-                            child: const Icon(Icons.local_hospital_rounded,
+                            child: const Icon(
+                                Icons.local_hospital_rounded,
                                 color: _accent, size: 20),
                           ),
                           const SizedBox(width: 12),
                           Expanded(child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment:
+                                CrossAxisAlignment.start,
                             children: [
-                              Text(h.name,
-                                  style: const TextStyle(fontSize: 13,
+                              Text(name,
+                                  style: const TextStyle(
+                                      fontSize: 13,
                                       fontWeight: FontWeight.w600,
                                       color: _textP),
                                   overflow: TextOverflow.ellipsis),
                               const SizedBox(height: 3),
                               Row(children: [
-                                const Icon(Icons.location_on_rounded,
+                                const Icon(
+                                    Icons.location_on_rounded,
                                     size: 11, color: _textS),
                                 const SizedBox(width: 3),
                                 Expanded(child: Text(
-                                  h.district +
-                                      (h.address.isNotEmpty
-                                          ? ' • ${h.address}' : ''),
+                                  district +
+                                      (address.isNotEmpty
+                                          ? ' • $address' : ''),
                                   style: const TextStyle(
                                       fontSize: 11, color: _textS),
                                   overflow: TextOverflow.ellipsis,
                                 )),
                               ]),
-                              if (h.pincode.isNotEmpty && h.pincode != '0')
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: Text('PIN: ${h.pincode}',
-                                      style: const TextStyle(
-                                          fontSize: 10,
-                                          color: Color(0xFF94A3B8))),
-                                ),
                             ],
                           )),
                           const Icon(Icons.chevron_right_rounded,
@@ -617,7 +673,8 @@ class _GlowOrb extends StatelessWidget {
       width: size, height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: RadialGradient(colors: [color, Colors.transparent]),
+        gradient: RadialGradient(
+            colors: [color, Colors.transparent]),
       ),
     );
   }

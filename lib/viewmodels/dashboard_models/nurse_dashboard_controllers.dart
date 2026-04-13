@@ -41,7 +41,7 @@ class NurseDashboardController extends GetxController {
   String               assignedDoctorId   = '';
   String               assignedDoctorName = '';
   Map<String, dynamic> assignedDoctorData = {};
-  String               assignedHospitalId = ''; // ← NEW
+  String               assignedHospitalId = '';
 
   // ── Tab state ─────────────────────────────────────────────────
   int selectedTab = 0;
@@ -59,6 +59,12 @@ class NurseDashboardController extends GetxController {
   String selectedAppointmentStatus = 'All';
   String selectedDate              = '';
   String patientSearchQuery        = '';
+
+  // ── Rescheduled old appointment IDs to hide ───────────────────
+  // These are oldAppointmentIds from rescheduleHistory —
+  // the original slot before rescheduling. We hide them so only
+  // the NEW rescheduled appointment shows at the correct date.
+  Set<String> _rescheduledOldIds = {};
 
   // ── Token Queue state ─────────────────────────────────────────
   List<Map<String, dynamic>> tokenQueueList    = [];
@@ -96,8 +102,36 @@ class NurseDashboardController extends GetxController {
   Future<void> _initDashboard() async {
     await fetchNurseProfile();
     await fetchAssignedDoctor();
+    await _loadRescheduledOldIds(); // ← load before appointments
     await fetchAppointments();
     await loadTokenQueue();
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // LOAD RESCHEDULED OLD IDs
+  // Fetches rescheduleHistory for this doctor and collects all
+  // oldAppointmentIds so we can hide them from the list.
+  // Only the new rescheduled appointment (on the new date) shows.
+  // ════════════════════════════════════════════════════════════
+  Future<void> _loadRescheduledOldIds() async {
+    if (assignedDoctorId.isEmpty) return;
+    try {
+      final snap = await _db
+          .collection('rescheduleHistory')
+          .where('doctorId', isEqualTo: assignedDoctorId)
+          .get();
+
+      _rescheduledOldIds = snap.docs
+          .map((d) => (d.data()['oldAppointmentId'] ?? '').toString())
+          .where((id) => id.isNotEmpty)
+          .toSet();
+
+      debugPrint(
+          '📋 Rescheduled old IDs loaded: ${_rescheduledOldIds.length}');
+    } catch (e) {
+      debugPrint('_loadRescheduledOldIds error: $e');
+      _rescheduledOldIds = {};
+    }
   }
 
   // ════════════════════════════════════════════════════════════
@@ -155,8 +189,6 @@ class NurseDashboardController extends GetxController {
 
   // ════════════════════════════════════════════════════════════
   // FETCH ASSIGNED DOCTOR
-  // Also extracts hospitalId from the doctor doc — used to
-  // filter all appointments shown to this nurse.
   // ════════════════════════════════════════════════════════════
   Future<void> fetchAssignedDoctor() async {
     if (assignedDoctorId.isEmpty) {
@@ -173,10 +205,8 @@ class NurseDashboardController extends GetxController {
         assignedDoctorData = d;
         assignedDoctorName =
             (d['fullName'] ?? d['name'] ?? '').toString();
-
-        // ── Extract hospitalId from doctor doc ─────────────
         assignedHospitalId =
-            (d['hospitalId'] ?? '').toString(); // ← NEW
+            (d['hospitalId'] ?? '').toString();
         debugPrint('✅ Nurse hospitalId = $assignedHospitalId');
       }
       update([kIdDoctorList, kIdAssignedDoc, kIdHeader]);
@@ -245,72 +275,87 @@ class NurseDashboardController extends GetxController {
 
   // ════════════════════════════════════════════════════════════
   // FETCH APPOINTMENTS
-  // Filtered by BOTH doctorId AND hospitalId so the nurse only
-  // sees appointments from their assigned doctor's hospital.
+  // After fetching, removes any appointment whose ID appears as
+  // an oldAppointmentId in rescheduleHistory. This ensures that
+  // rescheduled appointments show only at their NEW date/time,
+  // not the original (old) slot.
   // ════════════════════════════════════════════════════════════
   Future<void> fetchAppointments() async {
-  if (assignedDoctorId.isEmpty) {
-    isLoadingAppointments = false;
-    update([kIdApptList, kIdRecentList, kIdStats]);
-    return;
-  }
-  isLoadingAppointments = true;
-  update([kIdApptList, kIdRecentList]);
-  try {
-    // ── Query ONLY by doctorId — no hospitalId in Firestore query
-    // to avoid composite index requirement.
-    // Hospital filtering done in Dart below.
-    final snap = await _db
-        .collection('appointments')
-        .where('doctorId', isEqualTo: assignedDoctorId)
-        .get();
-
-    debugPrint('fetchAppointments: got ${snap.docs.length} raw docs');
-
-    final raw = snap.docs.map((doc) {
-      final d = Map<String, dynamic>.from(doc.data());
-      d['appointmentId'] = doc.id;
-      return d;
-    }).toList();
-
-    // ── Hospital filter in Dart ─────────────────────────
-    final filtered = assignedHospitalId.isEmpty
-        ? raw
-        : raw.where((a) {
-            final hid = (a['hospitalId'] ?? '').toString();
-            // Include if matches OR if hospitalId field is missing
-            // (backwards compat for old appointments)
-            return hid == assignedHospitalId || hid.isEmpty;
-          }).toList();
-
-    debugPrint('fetchAppointments: after filter = ${filtered.length}');
-
-    final sorted = _smartSort(filtered);
-
-    allAppointments       = sorted;
-    filteredAppointments  = List<Map<String, dynamic>>.from(sorted);
-    totalAppointments     = sorted.length;
-    bookedSlots    = sorted.where((a) => a['status'] == 'confirmed').length;
-    pendingCount   = sorted.where((a) => a['status'] == 'pending').length;
-    completedCount = sorted.where((a) => a['status'] == 'completed').length;
-    walkinPatients = sorted.where((a) =>
-        (a['appointmentType'] ?? '').toString().toLowerCase() == 'walk-in').length;
-
-    update([kIdStats, kIdApptList, kIdRecentList]);
-    _fetchExistingReports(
-        sorted.map((a) => a['appointmentId'] as String).toList());
-  } catch (e) {
-    debugPrint('❌ fetchAppointments error: $e');
-    allAppointments      = [];
-    filteredAppointments = [];
-    totalAppointments = bookedSlots = pendingCount =
-        completedCount = walkinPatients = 0;
-    update([kIdStats, kIdApptList, kIdRecentList]);
-  } finally {
-    isLoadingAppointments = false;
+    if (assignedDoctorId.isEmpty) {
+      isLoadingAppointments = false;
+      update([kIdApptList, kIdRecentList, kIdStats]);
+      return;
+    }
+    isLoadingAppointments = true;
     update([kIdApptList, kIdRecentList]);
+    try {
+      final snap = await _db
+          .collection('appointments')
+          .where('doctorId', isEqualTo: assignedDoctorId)
+          .get();
+
+      debugPrint('fetchAppointments: got ${snap.docs.length} raw docs');
+
+      final raw = snap.docs.map((doc) {
+        final d = Map<String, dynamic>.from(doc.data());
+        d['appointmentId'] = doc.id;
+        return d;
+      }).toList();
+
+      // ── 1. Hospital filter in Dart ──────────────────────
+      final hospitalFiltered = assignedHospitalId.isEmpty
+          ? raw
+          : raw.where((a) {
+              final hid = (a['hospitalId'] ?? '').toString();
+              return hid == assignedHospitalId || hid.isEmpty;
+            }).toList();
+
+      // ── 2. Remove OLD rescheduled appointments ──────────
+      // Any appointment whose ID is in _rescheduledOldIds
+      // was replaced by a new appointment on a new date.
+      // We hide it so only the new appointment shows.
+      final rescheduledFiltered = hospitalFiltered.where((a) {
+        final apptId = (a['appointmentId'] ?? '').toString();
+        final isOldRescheduled = _rescheduledOldIds.contains(apptId);
+        if (isOldRescheduled) {
+          debugPrint(
+              '🔄 Hiding rescheduled old appointment: $apptId '
+              '(date: ${a['date']})');
+        }
+        return !isOldRescheduled;
+      }).toList();
+
+      debugPrint(
+          'fetchAppointments: after reschedule filter = '
+          '${rescheduledFiltered.length} '
+          '(removed ${hospitalFiltered.length - rescheduledFiltered.length} old slots)');
+
+      final sorted = _smartSort(rescheduledFiltered);
+
+      allAppointments       = sorted;
+      filteredAppointments  = List<Map<String, dynamic>>.from(sorted);
+      totalAppointments     = sorted.length;
+      bookedSlots    = sorted.where((a) => a['status'] == 'confirmed').length;
+      pendingCount   = sorted.where((a) => a['status'] == 'pending').length;
+      completedCount = sorted.where((a) => a['status'] == 'completed').length;
+      walkinPatients = sorted.where((a) =>
+          (a['appointmentType'] ?? '').toString().toLowerCase() == 'walk-in').length;
+
+      update([kIdStats, kIdApptList, kIdRecentList]);
+      _fetchExistingReports(
+          sorted.map((a) => a['appointmentId'] as String).toList());
+    } catch (e) {
+      debugPrint('❌ fetchAppointments error: $e');
+      allAppointments      = [];
+      filteredAppointments = [];
+      totalAppointments = bookedSlots = pendingCount =
+          completedCount = walkinPatients = 0;
+      update([kIdStats, kIdApptList, kIdRecentList]);
+    } finally {
+      isLoadingAppointments = false;
+      update([kIdApptList, kIdRecentList]);
+    }
   }
-}
 
   Future<void> _fetchExistingReports(List<String> ids) async {
     try {
@@ -326,29 +371,29 @@ class NurseDashboardController extends GetxController {
   }
 
   // ── Filters ───────────────────────────────────────────────────
- void setAppointmentStatus(String s) {
-  selectedAppointmentStatus = s;
-  _applyFilters();
-  update([kIdPatStatus, kIdApptList]);
-}
+  void setAppointmentStatus(String s) {
+    selectedAppointmentStatus = s;
+    _applyFilters();
+    update([kIdPatStatus, kIdApptList]);
+  }
 
-void setPatientSearch(String q) {
-  patientSearchQuery = q;
-  _applyFilters();
-  update([kIdApptList]);
-}
+  void setPatientSearch(String q) {
+    patientSearchQuery = q;
+    _applyFilters();
+    update([kIdApptList]);
+  }
 
-void setDate(String d) {
-  selectedDate = d;
-  _applyFilters();
-  update([kIdPatDate, kIdApptList]);
-}
+  void setDate(String d) {
+    selectedDate = d;
+    _applyFilters();
+    update([kIdPatDate, kIdApptList]);
+  }
 
-void clearDate() {
-  selectedDate = '';
-  _applyFilters();
-  update([kIdPatDate, kIdApptList]);
-}
+  void clearDate() {
+    selectedDate = '';
+    _applyFilters();
+    update([kIdPatDate, kIdApptList]);
+  }
 
   Future<void> pickFilterDate(BuildContext context) async {
     final picked = await showDatePicker(
@@ -363,36 +408,38 @@ void clearDate() {
     }
   }
 
- void _applyFilters() {
-  var r = List<Map<String, dynamic>>.from(allAppointments);
+  void _applyFilters() {
+    var r = List<Map<String, dynamic>>.from(allAppointments);
 
-  if (selectedAppointmentStatus != 'All') {
-    r = r.where((a) =>
-        (a['status'] ?? '').toString().toLowerCase() ==
-        selectedAppointmentStatus.toLowerCase()).toList();
+    if (selectedAppointmentStatus != 'All') {
+      r = r.where((a) =>
+          (a['status'] ?? '').toString().toLowerCase() ==
+          selectedAppointmentStatus.toLowerCase()).toList();
+    }
+
+    if (selectedDate.isNotEmpty) {
+      r = r.where((a) =>
+          (a['date'] ?? '').toString() == selectedDate).toList();
+    }
+
+    if (patientSearchQuery.isNotEmpty) {
+      final q = patientSearchQuery.toLowerCase();
+      r = r.where((a) =>
+          (a['patientName']  ?? '').toString().toLowerCase().contains(q) ||
+          (a['patientEmail'] ?? '').toString().toLowerCase().contains(q))
+          .toList();
+    }
+
+    filteredAppointments = r;
+    debugPrint('_applyFilters: total=${allAppointments.length} '
+        'filtered=${filteredAppointments.length} '
+        'status=$selectedAppointmentStatus date=$selectedDate');
   }
 
-  if (selectedDate.isNotEmpty) {
-    r = r.where((a) =>
-        (a['date'] ?? '').toString() == selectedDate).toList();
-  }
-
-  if (patientSearchQuery.isNotEmpty) {
-    final q = patientSearchQuery.toLowerCase();
-    r = r.where((a) =>
-        (a['patientName']  ?? '').toString().toLowerCase().contains(q) ||
-        (a['patientEmail'] ?? '').toString().toLowerCase().contains(q))
-        .toList();
-  }
-
-  filteredAppointments = r;
-  debugPrint('_applyFilters: total=${allAppointments.length} '
-      'filtered=${filteredAppointments.length} '
-      'status=$selectedAppointmentStatus date=$selectedDate');
-}
   // ════════════════════════════════════════════════════════════
   // TOKEN QUEUE
-  // Filtered by doctorId AND hospitalId — same hospital safety.
+  // Also filters out old rescheduled appointment IDs so the
+  // token queue only shows the new appointment on the new date.
   // ════════════════════════════════════════════════════════════
   Future<void> loadTokenQueue() async {
     if (assignedDoctorId.isEmpty) {
@@ -417,13 +464,12 @@ void clearDate() {
       isOnBreak           = counter?['isOnBreak']   == true;
       isEmergency         = counter?['isEmergency'] == true;
 
-      // ── 2. Fetch appointments — doctor + hospital filter ────
+      // ── 2. Fetch appointments for the selected date ─────────
       Query<Map<String, dynamic>> query = _db
           .collection('appointments')
           .where('doctorId', isEqualTo: assignedDoctorId)
           .where('date',     isEqualTo: tokenDate);
 
-      // Extra hospital guard
       if (assignedHospitalId.isNotEmpty) {
         query = query.where('hospitalId',
             isEqualTo: assignedHospitalId);
@@ -439,6 +485,15 @@ void clearDate() {
 
         final int tokenNum = _toInt(d['tokenNumber']) ?? 0;
         if (tokenNum <= 0) continue;
+
+        // ── Hide old rescheduled slots from token queue ─────
+        // If this appointment was rescheduled to a new date,
+        // its old slot should not appear in the queue.
+        if (_rescheduledOldIds.contains(doc.id)) {
+          debugPrint(
+              '🔄 Token queue: hiding rescheduled old slot ${doc.id}');
+          continue;
+        }
 
         d['tokenNumber'] = tokenNum;
         d['tokenStatus'] = (d['tokenStatus'] ?? 'waiting').toString();
@@ -1012,11 +1067,12 @@ void clearDate() {
   // ── Refresh ───────────────────────────────────────────────────
   Future<void> refresh() async {
     await fetchAssignedDoctor();
+    await _loadRescheduledOldIds();
     await fetchAppointments();
     await loadTokenQueue();
   }
 
-  // ── Misc ───────────────────────────────────────────────────────
+  // ── Misc ──────────────────────────────────────────────────────
   void _snack(String title, String message, {bool isError = false}) {
     Get.snackbar(
       title, message,

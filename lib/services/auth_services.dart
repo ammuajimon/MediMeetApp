@@ -1,14 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-// ─────────────────────────────────────────────────────────────
-// AuthService  (main app — patient / doctor / nurse)
-//
-// Updated: registerDoctor and registerNurse now save hospitalId
-// so the hospital admin dashboard can filter by hospitalId.
-// ─────────────────────────────────────────────────────────────
 class AuthService {
-  // ── Singleton ─────────────────────────────────────────────
   static final AuthService _instance = AuthService._internal();
   factory AuthService() => _instance;
   AuthService._internal();
@@ -16,8 +9,8 @@ class AuthService {
   final FirebaseAuth      _auth      = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  User?             get currentUser       => _auth.currentUser;
-  Stream<User?>     get authStateChanges  => _auth.authStateChanges();
+  User?         get currentUser      => _auth.currentUser;
+  Stream<User?> get authStateChanges => _auth.authStateChanges();
 
   // ══════════════════════════════════════════════════════════
   // LOGIN
@@ -92,7 +85,7 @@ class AuthService {
   }
 
   // ══════════════════════════════════════════════════════════
-  // REGISTER — PATIENT  (unchanged)
+  // REGISTER — PATIENT
   // ══════════════════════════════════════════════════════════
   Future<Map<String, dynamic>> registerPatient({
     required String fullName,
@@ -137,84 +130,81 @@ class AuthService {
   // ══════════════════════════════════════════════════════════
   // REGISTER — DOCTOR
   //
-  // NEW: saves hospitalId so the hospital admin dashboard can
-  // filter this doctor with .where('hospitalId', isEqualTo: hid)
-  //
-  // hospitalId is looked up from hospital_admins collection by
-  // matching hospitalName. If no admin has registered for that
-  // hospital yet, hospitalId is saved as '' — it can be
-  // backfilled later via the migration script.
+  // Auth is created first → user is authenticated →
+  // _lookupHospitalId can now read hospital_admins successfully.
   // ══════════════════════════════════════════════════════════
   Future<Map<String, dynamic>> registerDoctor({
-  required String       fullName,
-  required String       email,
-  required String       password,
-  required String       specialization,
-  required String       qualification,      // ← NEW
-  required String       licenseNumber,
-  required String       hospitalName,
-  required List<String> workingDays,
-  required String       workingHoursFrom,
-  required String       workingHoursTo,
-  required int          slotDuration,
-  required double       consultationFee,
-  String licenseUrl      = '',
-  String profileImageUrl = '',
-}) async {
-  UserCredential? cred;
-  try {
-    cred = await _auth.createUserWithEmailAndPassword(
-      email: email.trim(), password: password.trim(),
-    );
-    final String uid = cred.user!.uid;
+    required String       fullName,
+    required String       email,
+    required String       password,
+    required String       specialization,
+    required String       qualification,
+    required String       licenseNumber,
+    required String       hospitalName,
+    required List<String> workingDays,
+    required String       workingHoursFrom,
+    required String       workingHoursTo,
+    required int          slotDuration,
+    required double       consultationFee,
+    String licenseUrl      = '',
+    String profileImageUrl = '',
+  }) async {
+    UserCredential? cred;
+    try {
+      // 1. Create auth account FIRST — establishes request.auth
+      cred = await _auth.createUserWithEmailAndPassword(
+        email: email.trim(), password: password.trim(),
+      );
+      final String uid = cred.user!.uid;
 
-    final String hospitalId = await _lookupHospitalId(hospitalName.trim());
+      // 2. Now authenticated — lookup hospitalId safely
+      final String hospitalId = await _lookupHospitalId(hospitalName.trim());
 
-    await _firestore.collection('doctors').doc(uid).set({
-      'uid':              uid,
-      'role':             'doctor',
-      'fullName':         fullName.trim(),
-      'email':            email.trim(),
-      'specialization':   specialization.trim(),
-      'qualification':    qualification.trim(),    // ← NEW
-      'licenseNumber':    licenseNumber.trim(),
-      'hospitalName':     hospitalName.trim(),
-      'hospitalId':       hospitalId,
-      'workingDays':      workingDays,
-      'workingHoursFrom': workingHoursFrom,
-      'workingHoursTo':   workingHoursTo,
-      'slotDuration':     slotDuration,
-      'consultationFee':  consultationFee,
-      'licenseUrl':       licenseUrl,
-      'profileImageUrl':  profileImageUrl,
-      'status':           'pending',
-      'isActive':         false,
-      'createdAt':        FieldValue.serverTimestamp(),
-    });
+      // 3. Write doctor document
+      await _firestore.collection('doctors').doc(uid).set({
+        'uid':              uid,
+        'role':             'doctor',
+        'fullName':         fullName.trim(),
+        'email':            email.trim(),
+        'specialization':   specialization.trim(),
+        'qualification':    qualification.trim(),
+        'licenseNumber':    licenseNumber.trim(),
+        'hospitalName':     hospitalName.trim(),
+        'hospitalId':       hospitalId,
+        'workingDays':      workingDays,
+        'workingHoursFrom': workingHoursFrom,
+        'workingHoursTo':   workingHoursTo,
+        'slotDuration':     slotDuration,
+        'consultationFee':  consultationFee,
+        'licenseUrl':       licenseUrl,
+        'profileImageUrl':  profileImageUrl,
+        'status':           'pending',
+        'isActive':         false,
+        'createdAt':        FieldValue.serverTimestamp(),
+      });
 
-    return {
-      'success':    true,
-      'uid':        uid,
-      'role':       'doctor',
-      'hospitalId': hospitalId,
-    };
-  } on FirebaseAuthException catch (e) {
-    return {'success': false, 'message': _handleAuthError(e.code)};
-  } on FirebaseException catch (e) {
-    if (cred != null) await cred.user?.delete();
-    return {'success': false, 'message': _handleFirestoreError(e.code)};
-  } catch (e) {
-    if (cred != null) await cred.user?.delete();
-    return {'success': false, 'message': 'Registration failed. Try again.'};
+      return {
+        'success':    true,
+        'uid':        uid,
+        'role':       'doctor',
+        'hospitalId': hospitalId,
+      };
+    } on FirebaseAuthException catch (e) {
+      return {'success': false, 'message': _handleAuthError(e.code)};
+    } on FirebaseException catch (e) {
+      if (cred != null) await cred.user?.delete();
+      return {'success': false, 'message': _handleFirestoreError(e.code)};
+    } catch (e) {
+      if (cred != null) await cred.user?.delete();
+      return {'success': false, 'message': 'Registration failed. Try again.'};
+    }
   }
-}
 
   // ══════════════════════════════════════════════════════════
   // REGISTER — NURSE
   //
-  // NEW: also saves hospitalId — matched via hospitalName
-  // which is passed as an optional param (if your nurse
-  // registration screen collects hospital name).
+  // Same fix: auth first, then _lookupHospitalId while
+  // the user is authenticated.
   // ══════════════════════════════════════════════════════════
   Future<Map<String, dynamic>> registerNurse({
     required String fullName,
@@ -222,22 +212,24 @@ class AuthService {
     required String password,
     required String nursingLicenseNumber,
     required String qualification,
-    String hospitalName = '',    // ← NEW optional param
+    String hospitalName = '',
   }) async {
     UserCredential? cred;
     try {
+      // 1. Create auth account FIRST — establishes request.auth
       cred = await _auth.createUserWithEmailAndPassword(
         email: email.trim(), password: password.trim(),
       );
       final String uid = cred.user!.uid;
       print('✅ Auth account created for nurse: $uid');
 
-      // Look up hospitalId if hospitalName provided
+      // 2. Now authenticated — lookup hospitalId safely
       String hospitalId = '';
       if (hospitalName.trim().isNotEmpty) {
         hospitalId = await _lookupHospitalId(hospitalName.trim());
       }
 
+      // 3. Write nurse document
       await _firestore.collection('nurse').doc(uid).set({
         'uid':                  uid,
         'role':                 'nurse',
@@ -246,7 +238,7 @@ class AuthService {
         'nursingLicenseNumber': nursingLicenseNumber.trim(),
         'qualification':        qualification.trim(),
         'hospitalName':         hospitalName.trim(),
-        'hospitalId':           hospitalId,      // ← NEW multi-tenancy field
+        'hospitalId':           hospitalId,
         'status':               'pending',
         'isActive':             false,
         'createdAt':            FieldValue.serverTimestamp(),
@@ -274,8 +266,8 @@ class AuthService {
   // ══════════════════════════════════════════════════════════
   // LOOK UP hospitalId FROM hospital_admins
   //
-  // Queries hospital_admins where hospitalName == given name.
-  // Returns the hospitalId string, or '' if not found.
+  // Called only after auth creation — user is authenticated
+  // so Firestore rules allow the read.
   // ══════════════════════════════════════════════════════════
   Future<String> _lookupHospitalId(String hospitalName) async {
     try {
@@ -293,21 +285,19 @@ class AuthService {
       return '';
     } catch (e) {
       print('❌ _lookupHospitalId error: $e');
+      // Return '' so registration still succeeds even if
+      // the hospital admin hasn't registered yet.
       return '';
     }
   }
 
   // ══════════════════════════════════════════════════════════
   // ONE-TIME MIGRATION: backfill hospitalId for existing docs
-  //
-  // Call this once from a button in your admin panel or a
-  // dedicated migration screen. It matches by hospitalName.
   // ══════════════════════════════════════════════════════════
   Future<void> migrateHospitalIds() async {
     try {
       print('🔄 Starting hospitalId migration…');
 
-      // Get all hospital admins
       final admins = await _firestore.collection('hospital_admins').get();
 
       for (final admin in admins.docs) {
@@ -318,7 +308,6 @@ class AuthService {
         int doctorCount = 0;
         int nurseCount  = 0;
 
-        // ── Backfill doctors ──────────────────────────────
         final doctors = await _firestore
             .collection('doctors')
             .where('hospitalName', isEqualTo: hospitalName)
@@ -334,7 +323,6 @@ class AuthService {
         }
         if (doctorCount > 0) await docBatch.commit();
 
-        // ── Backfill nurses ───────────────────────────────
         final nurses = await _firestore
             .collection('nurse')
             .where('hospitalName', isEqualTo: hospitalName)
@@ -351,7 +339,7 @@ class AuthService {
         if (nurseCount > 0) await nurseBatch.commit();
 
         print('✅ $hospitalName → '
-              '$doctorCount doctors, $nurseCount nurses updated');
+            '$doctorCount doctors, $nurseCount nurses updated');
       }
 
       print('✅ Migration complete');
@@ -361,25 +349,25 @@ class AuthService {
   }
 
   // ══════════════════════════════════════════════════════════
-  // GET USER DATA  (unchanged)
+  // GET USER DATA
   // ══════════════════════════════════════════════════════════
   Future<Map<String, dynamic>?> _getUserData(String uid) async {
     try {
       final doctorDoc = await _firestore.collection('doctors').doc(uid).get();
       if (doctorDoc.exists) {
-        final data  = doctorDoc.data() as Map<String, dynamic>;
+        final data   = doctorDoc.data() as Map<String, dynamic>;
         data['role'] = 'doctor';
         return data;
       }
       final nurseDoc = await _firestore.collection('nurse').doc(uid).get();
       if (nurseDoc.exists) {
-        final data  = nurseDoc.data() as Map<String, dynamic>;
+        final data   = nurseDoc.data() as Map<String, dynamic>;
         data['role'] = 'nurse';
         return data;
       }
       final patientDoc = await _firestore.collection('patient').doc(uid).get();
       if (patientDoc.exists) {
-        final data  = patientDoc.data() as Map<String, dynamic>;
+        final data   = patientDoc.data() as Map<String, dynamic>;
         data['role'] = 'patient';
         return data;
       }
@@ -397,7 +385,7 @@ class AuthService {
 
   Future<void> logout() async => await _auth.signOut();
 
-  // ── Error handlers  (unchanged) ──────────────────────────
+  // ── Error handlers ────────────────────────────────────────
   String _handleAuthError(String code) {
     switch (code) {
       case 'user-not-found':         return 'No account found with this email.';

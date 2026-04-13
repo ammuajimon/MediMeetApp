@@ -22,7 +22,6 @@ class _DoctorRegistrationScreenState extends State<DoctorRegistrationScreen> {
   late final TextEditingController _slotDurationCtrl;
   late final TextEditingController _qualificationCtrl;
 
-  // ── Brand colors ──────────────────────────────────────────
   static const Color _bg            = Color(0xFFFFFFFF);
   static const Color _card          = Color(0xFFF6F8FA);
   static const Color _teal          = Color(0xFF0EA5A0);
@@ -51,44 +50,44 @@ class _DoctorRegistrationScreenState extends State<DoctorRegistrationScreen> {
     'Thoracic Surgeon', 'Transplant Surgeon', 'Urologist', 'Vascular Surgeon',
   ];
 
- @override
-void initState() {
-  super.initState();
-  Get.delete<DoctorRegistrationController>(force: true);
-  controller = Get.put(DoctorRegistrationController());
+  @override
+  void initState() {
+    super.initState();
+    Get.delete<DoctorRegistrationController>(force: true);
+    controller = Get.put(DoctorRegistrationController());
 
-  _fullNameCtrl        = TextEditingController();
-  _emailCtrl           = TextEditingController();
-  _passwordCtrl        = TextEditingController();
-  _licenseCtrl         = TextEditingController();
-  _hospitalCtrl        = TextEditingController();
-  _consultationFeeCtrl = TextEditingController();
-  _slotDurationCtrl    = TextEditingController();
-  _qualificationCtrl   = TextEditingController(); // ← NEW
+    _fullNameCtrl        = TextEditingController();
+    _emailCtrl           = TextEditingController();
+    _passwordCtrl        = TextEditingController();
+    _licenseCtrl         = TextEditingController();
+    _hospitalCtrl        = TextEditingController();
+    _consultationFeeCtrl = TextEditingController();
+    _slotDurationCtrl    = TextEditingController();
+    _qualificationCtrl   = TextEditingController();
 
-  controller.fullNameController         = _fullNameCtrl;
-  controller.emailController            = _emailCtrl;
-  controller.passwordController         = _passwordCtrl;
-  controller.licenseNumberController    = _licenseCtrl;
-  controller.hospitalController         = _hospitalCtrl;
-  controller.consultationFeeController  = _consultationFeeCtrl;
-  controller.slotDurationController     = _slotDurationCtrl;
-  controller.qualificationController    = _qualificationCtrl; // ← NEW
-}
+    controller.fullNameController        = _fullNameCtrl;
+    controller.emailController           = _emailCtrl;
+    controller.passwordController        = _passwordCtrl;
+    controller.licenseNumberController   = _licenseCtrl;
+    controller.hospitalController        = _hospitalCtrl;
+    controller.consultationFeeController = _consultationFeeCtrl;
+    controller.slotDurationController    = _slotDurationCtrl;
+    controller.qualificationController   = _qualificationCtrl;
+  }
 
- @override
-void dispose() {
-  _fullNameCtrl.dispose();
-  _emailCtrl.dispose();
-  _passwordCtrl.dispose();
-  _licenseCtrl.dispose();
-  _hospitalCtrl.dispose();
-  _consultationFeeCtrl.dispose();
-  _slotDurationCtrl.dispose();
-  _qualificationCtrl.dispose(); // ← NEW
-  super.dispose();
-}
-  // ─────────────────────────────────────────────────────────
+  @override
+  void dispose() {
+    _fullNameCtrl.dispose();
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
+    _licenseCtrl.dispose();
+    _hospitalCtrl.dispose();
+    _consultationFeeCtrl.dispose();
+    _slotDurationCtrl.dispose();
+    _qualificationCtrl.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final size     = MediaQuery.of(context).size;
@@ -96,13 +95,7 @@ void dispose() {
 
     return Scaffold(
       backgroundColor: _bg,
-      // ── FIX: Use Stack only for the glow orb decoration.
-      // The hospital picker overlay is shown as a full-screen
-      // dialog using Get.dialog() from the controller, OR
-      // placed as a child of the scaffold using Obx at the TOP
-      // level inside the body with a proper structure.
       body: Obx(() {
-        // Show hospital picker overlay on top of everything
         if (controller.showHospitalPicker.value) {
           return _HospitalPickerOverlay(controller: controller);
         }
@@ -195,13 +188,11 @@ void dispose() {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Profile photo
           _buildSectionTitle('PROFILE PHOTO'),
           const SizedBox(height: 14),
           _buildProfileImagePicker(),
           const SizedBox(height: 22),
 
-          // Basic info
           _buildSectionTitle('BASIC INFORMATION'),
           const SizedBox(height: 14),
           _buildResponsiveRow(context,
@@ -214,31 +205,23 @@ void dispose() {
               'Create a secure password', isPassword: true),
           const SizedBox(height: 22),
 
-          // Professional info
           _buildSectionTitle('PROFESSIONAL INFORMATION'),
           const SizedBox(height: 14),
           _buildResponsiveRow(context,
             _buildSpecializationDropdown(),
-            _buildTextField('Medical License Number', _licenseCtrl,
-                'MED-12345'),
+            _buildTextField('Medical License Number', _licenseCtrl, 'MED-12345'),
           ),
           const SizedBox(height: 14),
-          _buildTextField(
-  'Qualification',
-  _qualificationCtrl,
-  'e.g. MBBS, MD, MS, DNB…',
-),          const SizedBox(height: 14),
-
-          // Hospital picker
+          _buildTextField('Qualification', _qualificationCtrl,
+              'e.g. MBBS, MD, MS, DNB…'),
+          const SizedBox(height: 14),
           _buildHospitalPickerField(),
 
-          // Consultation fee
           const SizedBox(height: 22),
           _buildSectionTitle('CONSULTATION FEE'),
           const SizedBox(height: 14),
           _buildTextField(
-            'Consultation Fee (₹)',
-            _consultationFeeCtrl,
+            'Consultation Fee (₹)', _consultationFeeCtrl,
             'e.g. 300  (enter 0 for free consultation)',
             keyboardType: TextInputType.number,
           ),
@@ -263,7 +246,6 @@ void dispose() {
             ]),
           ),
 
-          // Availability
           const SizedBox(height: 22),
           _buildSectionTitle('AVAILABILITY'),
           const SizedBox(height: 14),
@@ -288,78 +270,135 @@ void dispose() {
                 color: _textLabel)),
         const SizedBox(height: 6),
         Obx(() {
-          final selected    = controller.selectedHospitalName.value;
-          final district    = controller.selectedDistrict.value;
+          final selected     = controller.selectedHospitalName.value;
+          final district     = controller.selectedDistrict.value;
           final hasSelection = selected.isNotEmpty;
-          return GestureDetector(
-            onTap: controller.openHospitalPicker,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: _fieldBg,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: hasSelection ? _teal.withOpacity(0.5) : _border,
-                  width: hasSelection ? 1.5 : 1.0,
+          final isLoading    = controller.isLoadingHospitals.value;
+          final hasError     = controller.hospitalLoadError.value.isNotEmpty;
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GestureDetector(
+                onTap: isLoading ? null : controller.openHospitalPicker,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: _fieldBg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: hasError
+                          ? const Color(0xFFEF4444).withOpacity(0.5)
+                          : hasSelection
+                              ? _teal.withOpacity(0.5)
+                              : _border,
+                      width: hasSelection ? 1.5 : 1.0,
+                    ),
+                  ),
+                  child: Row(children: [
+                    isLoading
+                        ? const SizedBox(
+                            width: 16, height: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(_teal)),
+                          )
+                        : Icon(
+                            hasError
+                                ? Icons.error_outline_rounded
+                                : hasSelection
+                                    ? Icons.local_hospital_rounded
+                                    : Icons.search_rounded,
+                            size: 16,
+                            color: hasError
+                                ? const Color(0xFFEF4444)
+                                : hasSelection
+                                    ? _teal
+                                    : _textSecondary,
+                          ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: isLoading
+                          ? const Text('Loading registered hospitals…',
+                              style: TextStyle(
+                                  fontSize: 13, color: _textSecondary))
+                          : hasSelection
+                              ? Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(selected,
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: _textPrimary),
+                                        overflow: TextOverflow.ellipsis),
+                                    if (district.isNotEmpty)
+                                      Text(district,
+                                          style: const TextStyle(
+                                              fontSize: 11,
+                                              color: _textSecondary)),
+                                  ],
+                                )
+                              : Text(
+                                  hasError
+                                      ? 'Tap to retry loading hospitals'
+                                      : 'Select your registered hospital',
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      color: hasError
+                                          ? const Color(0xFFEF4444)
+                                          : _textSecondary),
+                                ),
+                    ),
+                    if (!isLoading && hasSelection)
+                      GestureDetector(
+                        onTap: () {
+                          controller.selectedHospitalName.value = '';
+                          controller.selectedDistrict.value     = '';
+                          controller.hospitalController.text    = '';
+                        },
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(Icons.close_rounded,
+                              size: 16, color: _textSecondary),
+                        ),
+                      )
+                    else if (!isLoading && hasError)
+                      GestureDetector(
+                        onTap: controller.retryLoadHospitals,
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(Icons.refresh_rounded,
+                              size: 16, color: _teal),
+                        ),
+                      )
+                    else if (!isLoading)
+                      const Icon(Icons.keyboard_arrow_down_rounded,
+                          size: 18, color: _textSecondary),
+                  ]),
                 ),
               ),
-              child: Row(children: [
-                Icon(
-                  hasSelection
-                      ? Icons.local_hospital_rounded
-                      : Icons.search_rounded,
-                  size: 16,
-                  color: hasSelection ? _teal : _textSecondary,
+
+              // Error hint below the field
+              if (hasError && !isLoading)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, left: 4),
+                  child: Text(
+                    controller.hospitalLoadError.value,
+                    style: const TextStyle(
+                        fontSize: 11, color: Color(0xFFEF4444)),
+                  ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: hasSelection
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(selected,
-                                style: const TextStyle(fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: _textPrimary),
-                                overflow: TextOverflow.ellipsis),
-                            if (district.isNotEmpty)
-                              Text(district,
-                                  style: const TextStyle(
-                                      fontSize: 11, color: _textSecondary)),
-                          ],
-                        )
-                      : const Text(
-                          'Select your hospital from Kerala directory',
-                          style: TextStyle(
-                              fontSize: 13, color: _textSecondary)),
-                ),
-                if (hasSelection)
-                  GestureDetector(
-                    onTap: () {
-                      controller.selectedHospitalName.value = '';
-                      controller.selectedDistrict.value     = '';
-                      controller.hospitalController.text    = '';
-                    },
-                    child: const Padding(
-                      padding: EdgeInsets.all(4),
-                      child: Icon(Icons.close_rounded,
-                          size: 16, color: _textSecondary),
-                    ),
-                  )
-                else
-                  const Icon(Icons.keyboard_arrow_down_rounded,
-                      size: 18, color: _textSecondary),
-              ]),
-            ),
+            ],
           );
         }),
       ],
     );
   }
 
-  // ── Profile image picker ──────────────────────────────────
   Widget _buildProfileImagePicker() {
     return Obx(() {
       final isUploading = controller.isUploadingImage.value;
@@ -386,7 +425,8 @@ void dispose() {
                         child: SizedBox(width: 28, height: 28,
                           child: CircularProgressIndicator(
                               strokeWidth: 2.5,
-                              valueColor: AlwaysStoppedAnimation<Color>(_teal)),
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(_teal)),
                         ))
                     : imageFile != null
                         ? Image.file(imageFile,
@@ -503,7 +543,6 @@ void dispose() {
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500,
                 color: _textLabel)),
         const SizedBox(height: 6),
-        // FIX: Obx only wraps the dropdown value — not the static items list
         Obx(() {
           final currentValue = controller.selectedSpecialization.value.isEmpty
               ? null
@@ -580,10 +619,8 @@ void dispose() {
     );
   }
 
-  // FIX: _buildWorkingDays — Obx only reads selectedWorkingDays (observable).
-  // controller.workingDays is a plain List so it must NOT be read inside Obx.
   Widget _buildWorkingDays() {
-    final days = controller.workingDays; // read OUTSIDE Obx — plain list
+    final days = controller.workingDays;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -592,7 +629,6 @@ void dispose() {
             fontWeight: FontWeight.w500, color: _textLabel)),
         const SizedBox(height: 10),
         Obx(() {
-          // Only selectedWorkingDays is observed here
           final selected = controller.selectedWorkingDays.toList();
           return Wrap(
             spacing: 8, runSpacing: 8,
@@ -717,7 +753,6 @@ class _HospitalPickerOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.black.withOpacity(0.4),
-      // FIX: Use a Column that fills the screen properly so no overflow
       child: SafeArea(
         child: Column(children: [
           // ── Header ────────────────────────────────────────
@@ -734,20 +769,60 @@ class _HospitalPickerOverlay extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: _border),
                   ),
-                  child: const Icon(Icons.close_rounded, color: _textP, size: 18),
+                  child: const Icon(Icons.close_rounded,
+                      color: _textP, size: 18),
                 ),
               ),
               const SizedBox(width: 12),
-              const Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text('Select Your Hospital',
-                      style: TextStyle(fontSize: 16,
-                          fontWeight: FontWeight.w700, color: _textP)),
-                  Text('Kerala hospital directory — 890 hospitals',
-                      style: TextStyle(fontSize: 11, color: _textS)),
-                ]),
+              Expanded(
+                child: Obx(() => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Select Your Hospital',
+                        style: TextStyle(fontSize: 16,
+                            fontWeight: FontWeight.w700, color: _textP)),
+                    Text(
+                      controller.isLoadingHospitals.value
+                          ? 'Loading…'
+                          : '${controller.registeredHospitals.length} registered hospital(s)',
+                      style: const TextStyle(fontSize: 11, color: _textS),
+                    ),
+                  ],
+                )),
               ),
+              // Retry button in header
+              Obx(() {
+                if (controller.isLoadingHospitals.value) {
+                  return const SizedBox(
+                    width: 20, height: 20,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(_teal)),
+                  );
+                }
+                if (controller.hospitalLoadError.value.isNotEmpty ||
+                    controller.registeredHospitals.isEmpty) {
+                  return GestureDetector(
+                    onTap: controller.retryLoadHospitals,
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: _teal.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: _teal.withOpacity(0.3)),
+                      ),
+                      child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.refresh_rounded, size: 14, color: _teal),
+                        SizedBox(width: 4),
+                        Text('Retry', style: TextStyle(
+                            fontSize: 12, color: _teal,
+                            fontWeight: FontWeight.w600)),
+                      ]),
+                    ),
+                  );
+                }
+                return const SizedBox.shrink();
+              }),
             ]),
           ),
 
@@ -763,12 +838,14 @@ class _HospitalPickerOverlay extends StatelessWidget {
               ),
               child: TextField(
                 autofocus: true,
-                onChanged: (v) => controller.hospitalSearchQuery.value = v,
+                onChanged: (v) =>
+                    controller.hospitalSearchQuery.value = v,
                 style: const TextStyle(color: _textP, fontSize: 14),
                 decoration: const InputDecoration(
                   hintText:   'Search hospital name…',
                   hintStyle:  TextStyle(color: _textS, fontSize: 14),
-                  prefixIcon: Icon(Icons.search_rounded, color: _textS, size: 20),
+                  prefixIcon: Icon(Icons.search_rounded,
+                      color: _textS, size: 20),
                   border: InputBorder.none,
                   contentPadding: EdgeInsets.symmetric(
                       horizontal: 16, vertical: 12),
@@ -778,45 +855,47 @@ class _HospitalPickerOverlay extends StatelessWidget {
           ),
 
           // ── District filter chips ─────────────────────────
-          Container(
-            color: _bg,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            // FIX: Obx only reads districtFilter (observable).
-            // districtList is a plain list — read outside Obx.
-            child: SizedBox(
-              height: 32,
-              child: Obx(() {
-                final currentFilter = controller.districtFilter.value;
-                return ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: controller.districtList.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (_, i) {
-                    final d   = controller.districtList[i];
-                    final sel = currentFilter == d;
-                    return GestureDetector(
-                      onTap: () => controller.districtFilter.value = d,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: sel ? _teal : _bg,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                              color: sel ? _teal : _border),
+          Obx(() {
+            final districts = controller.districtList;
+            if (districts.length <= 1) return const SizedBox.shrink();
+            return Container(
+              color: _bg,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: SizedBox(
+                height: 32,
+                child: Obx(() {
+                  final currentFilter = controller.districtFilter.value;
+                  return ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: districts.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (_, i) {
+                      final d   = districts[i];
+                      final sel = currentFilter == d;
+                      return GestureDetector(
+                        onTap: () => controller.districtFilter.value = d,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: sel ? _teal : _bg,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                                color: sel ? _teal : _border),
+                          ),
+                          child: Text(d,
+                              style: TextStyle(fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: sel ? Colors.white : _textS)),
                         ),
-                        child: Text(d,
-                            style: TextStyle(fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: sel ? Colors.white : _textS)),
-                      ),
-                    );
-                  },
-                );
-              }),
-            ),
-          ),
+                      );
+                    },
+                  );
+                }),
+              ),
+            );
+          }),
 
           Container(height: 1, color: _border),
 
@@ -825,27 +904,109 @@ class _HospitalPickerOverlay extends StatelessWidget {
             child: Container(
               color: _bg,
               child: Obx(() {
-                final hospitals = controller.filteredHospitals;
-                if (hospitals.isEmpty) {
+                // Loading state
+                if (controller.isLoadingHospitals.value) {
                   return const Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.search_off_rounded,
-                            size: 48, color: Color(0xFFD0D7DE)),
-                        SizedBox(height: 12),
-                        Text('No hospitals found',
-                            style: TextStyle(fontSize: 14, color: _textS)),
+                        CircularProgressIndicator(
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(_teal)),
+                        SizedBox(height: 16),
+                        Text('Loading registered hospitals…',
+                            style: TextStyle(
+                                fontSize: 13, color: _textS)),
                       ],
                     ),
                   );
                 }
+
+                // Error state
+                if (controller.hospitalLoadError.value.isNotEmpty &&
+                    controller.registeredHospitals.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.cloud_off_rounded,
+                              size: 48, color: Color(0xFFEF4444)),
+                          const SizedBox(height: 12),
+                          Text(
+                            controller.hospitalLoadError.value,
+                            style: const TextStyle(
+                                fontSize: 13, color: _textS),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 20),
+                          GestureDetector(
+                            onTap: controller.retryLoadHospitals,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 20, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: _teal.withOpacity(0.08),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                    color: _teal.withOpacity(0.3)),
+                              ),
+                              child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.refresh_rounded,
+                                        size: 16, color: _teal),
+                                    SizedBox(width: 8),
+                                    Text('Try Again',
+                                        style: TextStyle(
+                                            fontSize: 13,
+                                            color: _teal,
+                                            fontWeight: FontWeight.w600)),
+                                  ]),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                final hospitals = controller.filteredHospitals;
+
+                // Empty state
+                if (hospitals.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.local_hospital_outlined,
+                            size: 48, color: Color(0xFFD0D7DE)),
+                        const SizedBox(height: 12),
+                        Text(
+                          controller.registeredHospitals.isEmpty
+                              ? 'No hospitals have registered yet.'
+                              : 'No hospitals match your search.',
+                          style: const TextStyle(
+                              fontSize: 14, color: _textS),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                // Hospital list
                 return ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                   itemCount: hospitals.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 8),
                   itemBuilder: (_, i) {
-                    final h = hospitals[i];
+                    final h        = hospitals[i];
+                    final name     = h['name']     ?? '';
+                    final district = h['district'] ?? '';
+                    final address  = h['address']  ?? '';
+
                     return GestureDetector(
                       onTap: () => controller.selectHospital(h),
                       child: Container(
@@ -864,15 +1025,17 @@ class _HospitalPickerOverlay extends StatelessWidget {
                               border: Border.all(
                                   color: _teal.withOpacity(0.2)),
                             ),
-                            child: const Icon(Icons.local_hospital_rounded,
+                            child: const Icon(
+                                Icons.local_hospital_rounded,
                                 color: _teal, size: 20),
                           ),
                           const SizedBox(width: 12),
                           Expanded(child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(h.name,
-                                  style: const TextStyle(fontSize: 13,
+                              Text(name,
+                                  style: const TextStyle(
+                                      fontSize: 13,
                                       fontWeight: FontWeight.w600,
                                       color: _textP),
                                   overflow: TextOverflow.ellipsis),
@@ -882,22 +1045,14 @@ class _HospitalPickerOverlay extends StatelessWidget {
                                     size: 11, color: _textS),
                                 const SizedBox(width: 3),
                                 Expanded(child: Text(
-                                  h.district +
-                                      (h.address.isNotEmpty
-                                          ? ' • ${h.address}' : ''),
+                                  district +
+                                      (address.isNotEmpty
+                                          ? ' • $address' : ''),
                                   style: const TextStyle(
                                       fontSize: 11, color: _textS),
                                   overflow: TextOverflow.ellipsis,
                                 )),
                               ]),
-                              if (h.pincode.isNotEmpty && h.pincode != '0')
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: Text('PIN: ${h.pincode}',
-                                      style: const TextStyle(
-                                          fontSize: 10,
-                                          color: Color(0xFF94A3B8))),
-                                ),
                             ],
                           )),
                           const Icon(Icons.chevron_right_rounded,

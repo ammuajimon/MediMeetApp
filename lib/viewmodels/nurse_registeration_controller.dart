@@ -1,10 +1,10 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:medimeet_app/services/auth_services.dart';
-import 'package:medimeet_app/services/hospital_data.dart';
 
 class NurseRegistrationController extends GetxController {
-  // ── Text Controllers (declared late — assigned by the screen) ─
+  // ── Text Controllers ──────────────────────────────────────────
   late TextEditingController fullNameController;
   late TextEditingController emailController;
   late TextEditingController passwordController;
@@ -22,6 +22,10 @@ class NurseRegistrationController extends GetxController {
   var districtFilter       = 'All'.obs;
   var showHospitalPicker   = false.obs;
 
+  // ── Registered hospitals from Firestore ──────────────────────
+  var registeredHospitals = <Map<String, dynamic>>[].obs;
+  var isLoadingHospitals  = false.obs;
+
   // ── Dropdown options ──────────────────────────────────────────
   final qualifications = [
     'ANM (Auxiliary Nurse Midwife)',
@@ -36,23 +40,84 @@ class NurseRegistrationController extends GetxController {
     'Other',
   ];
 
-  // ── Firebase Service ──────────────────────────────────────────
-  final AuthService _authService = AuthService();
+  final AuthService       _authService = AuthService();
+  final FirebaseFirestore _firestore   = FirebaseFirestore.instance;
+
+  @override
+  void onInit() {
+    super.onInit();
+    _loadRegisteredHospitals();
+  }
+
+  // ══════════════════════════════════════════════════════════════
+  // LOAD REGISTERED HOSPITALS FROM FIRESTORE
+  // ══════════════════════════════════════════════════════════════
+ Future<void> _loadRegisteredHospitals() async {
+  isLoadingHospitals.value = true;
+  try {
+    final snap = await _firestore
+        .collection('hospital_admins')
+        .where('isActive', isEqualTo: true)
+        .get();
+
+    registeredHospitals.value = snap.docs.map((d) {
+      final data = d.data();
+      return {
+        'name':       (data['hospitalName'] ?? '').toString(),
+        'district':   (data['district']     ?? '').toString(),
+        'address':    (data['address']      ?? '').toString(),
+        'hospitalId': (data['hospitalId']   ?? '').toString(),
+      };
+    }).toList();
+
+    registeredHospitals.sort((a, b) =>
+        a['name']!.compareTo(b['name']!));
+
+    print('✅ Loaded ${registeredHospitals.length} registered hospitals');
+  } catch (e) {
+    print('❌ _loadRegisteredHospitals error: $e');
+    // Retry without isActive filter as fallback
+    try {
+      final snap = await _firestore
+          .collection('hospital_admins')
+          .get();
+
+      registeredHospitals.value = snap.docs.map((d) {
+        final data = d.data();
+        return {
+          'name':       (data['hospitalName'] ?? '').toString(),
+          'district':   (data['district']     ?? '').toString(),
+          'address':    (data['address']      ?? '').toString(),
+          'hospitalId': (data['hospitalId']   ?? '').toString(),
+        };
+      }).where((h) => h['name']!.isNotEmpty).toList();
+
+      registeredHospitals.sort((a, b) =>
+          a['name']!.compareTo(b['name']!));
+
+      print('✅ Fallback loaded ${registeredHospitals.length} hospitals');
+    } catch (e2) {
+      print('❌ Fallback also failed: $e2');
+    }
+  }
+  isLoadingHospitals.value = false;
+}
 
   // ── Hospital picker helpers ───────────────────────────────────
-  List<HospitalItem> get filteredHospitals {
+  List<Map<String, dynamic>> get filteredHospitals {
     final q    = hospitalSearchQuery.value.toLowerCase().trim();
     final dist = districtFilter.value;
-    return allKeralaHospitals.where((h) {
-      final matchName = q.isEmpty || h.name.toLowerCase().contains(q);
-      final matchDist = dist == 'All' || h.district == dist;
+    return registeredHospitals.where((h) {
+      final matchName = q.isEmpty ||
+          (h['name'] ?? '').toLowerCase().contains(q);
+      final matchDist = dist == 'All' || h['district'] == dist;
       return matchName && matchDist;
     }).toList();
   }
 
   List<String> get districtList => [
     'All',
-    ...{...allKeralaHospitals.map((h) => h.district)}
+    ...{...registeredHospitals.map((h) => h['district'] ?? '')}
         .where((d) => d.isNotEmpty)
         .toList()..sort(),
   ];
@@ -60,10 +125,10 @@ class NurseRegistrationController extends GetxController {
   void openHospitalPicker()  => showHospitalPicker.value = true;
   void closeHospitalPicker() => showHospitalPicker.value = false;
 
-  void selectHospital(HospitalItem h) {
-    selectedHospitalName.value = h.name;
-    selectedDistrict.value     = h.district;
-    hospitalController.text    = h.name;
+  void selectHospital(Map<String, dynamic> h) {
+    selectedHospitalName.value = h['name']     ?? '';
+    selectedDistrict.value     = h['district'] ?? '';
+    hospitalController.text    = h['name']     ?? '';
     showHospitalPicker.value   = false;
     hospitalSearchQuery.value  = '';
   }
@@ -165,8 +230,7 @@ class NurseRegistrationController extends GetxController {
 
   void _showError(String message) {
     Get.snackbar(
-      'Error',
-      message,
+      'Error', message,
       snackPosition:   SnackPosition.BOTTOM,
       backgroundColor: const Color(0xFFEF4444).withOpacity(0.12),
       colorText:       const Color(0xFFEF4444),

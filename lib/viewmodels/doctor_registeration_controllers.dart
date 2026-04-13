@@ -4,8 +4,8 @@ import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:medimeet_app/services/auth_services.dart';
-import 'package:medimeet_app/services/hospital_data.dart';
 
 class DoctorRegistrationController extends GetxController {
   // ── Text Controllers ──────────────────────────────────────
@@ -17,7 +17,7 @@ class DoctorRegistrationController extends GetxController {
   TextEditingController hospitalController        = TextEditingController();
   TextEditingController slotDurationController    = TextEditingController(text: '10');
   TextEditingController consultationFeeController = TextEditingController(text: '0');
-  TextEditingController qualificationController   = TextEditingController(); // ← NEW
+  TextEditingController qualificationController   = TextEditingController();
 
   // ── Hospital picker state ─────────────────────────────────
   var selectedHospitalName = ''.obs;
@@ -25,6 +25,11 @@ class DoctorRegistrationController extends GetxController {
   var hospitalSearchQuery  = ''.obs;
   var districtFilter       = 'All'.obs;
   var showHospitalPicker   = false.obs;
+
+  // ── Registered hospitals from Firestore ──────────────────
+  var registeredHospitals  = <Map<String, dynamic>>[].obs;
+  var isLoadingHospitals   = false.obs;
+  var hospitalLoadError    = ''.obs;
 
   // ── Observable Variables ──────────────────────────────────
   var isLoading              = false.obs;
@@ -44,40 +49,163 @@ class DoctorRegistrationController extends GetxController {
 
   final List<String> workingDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-  final AuthService _authService = AuthService();
+  final AuthService        _authService = AuthService();
+  final FirebaseFirestore  _firestore   = FirebaseFirestore.instance;
 
   static const Color _teal        = Color(0xFF0EA5A0);
   static const Color _textPrimary = Color(0xFF1A1F2E);
   static const Color _textSec     = Color(0xFF6E7781);
   static const Color _border      = Color(0xFFD0D7DE);
 
+  @override
+  void onInit() {
+    super.onInit();
+    _loadRegisteredHospitals();
+  }
+
+  // ══════════════════════════════════════════════════════════
+  // LOAD REGISTERED HOSPITALS FROM FIRESTORE
+  // Tries filtered query first; falls back to full collection
+  // ══════════════════════════════════════════════════════════
+  Future<void> _loadRegisteredHospitals() async {
+    isLoadingHospitals.value = true;
+    hospitalLoadError.value  = '';
+
+    try {
+      print('🏥 Loading hospitals from Firestore...');
+
+      QuerySnapshot snap;
+
+      try {
+        // Primary: filtered query (requires isActive boolean field)
+        snap = await _firestore
+            .collection('hospital_admins')
+            .where('isActive', isEqualTo: true)
+            .get();
+        print('✅ Filtered query returned ${snap.docs.length} doc(s)');
+      } catch (filterError) {
+        // Fallback: fetch ALL docs and filter in Dart
+        // Handles: missing index, permission edge cases, field type mismatch
+        print('⚠️ Filtered query failed ($filterError). Trying full fetch...');
+        snap = await _firestore.collection('hospital_admins').get();
+        print('✅ Full fetch returned ${snap.docs.length} doc(s)');
+      }
+
+      final List<Map<String, dynamic>> loaded = [];
+
+      for (final d in snap.docs) {
+        final data = d.data() as Map<String, dynamic>;
+
+        // Safely parse isActive — handles bool true, string "true", missing field
+        final dynamic rawActive = data['isActive'];
+        final bool isActive = rawActive == true ||
+            rawActive.toString().toLowerCase() == 'true';
+
+        if (!isActive) {
+          print('⏭ Skipping inactive hospital: ${data['hospitalName']}');
+          continue;
+        }
+
+        loaded.add({
+          'name':       (data['hospitalName'] ?? '').toString().trim(),
+          'district':   (data['district']     ?? '').toString().trim(),
+          'address':    (data['address']       ?? '').toString().trim(),
+          'hospitalId': (data['hospitalId']   ?? d.id).toString().trim(),
+        });
+      }
+
+      // Sort alphabetically by name
+      loaded.sort((a, b) =>
+          a['name']!.toString().toLowerCase()
+              .compareTo(b['name']!.toString().toLowerCase()));
+
+      registeredHospitals.value = loaded;
+      print('✅ Total active hospitals loaded: ${loaded.length}');
+
+      if (loaded.isEmpty) {
+        print('⚠️ No active hospitals found. Check isActive field in Firestore.');
+        hospitalLoadError.value =
+            'No registered hospitals found. Please contact support.';
+      }
+    } on FirebaseException catch (e) {
+      print('❌ FirebaseException: [${e.code}] ${e.message}');
+      hospitalLoadError.value = _friendlyFirebaseError(e);
+
+      // Show visible snackbar with the real error for debugging
+      Get.snackbar(
+        'Hospital Load Error',
+        '[${e.code}] ${e.message ?? e.toString()}',
+        snackPosition:   SnackPosition.TOP,
+        backgroundColor: const Color(0xFFEF4444).withOpacity(0.12),
+        colorText:       const Color(0xFFEF4444),
+        duration:        const Duration(seconds: 10),
+        margin:          const EdgeInsets.all(16),
+        borderRadius:    12,
+      );
+    } catch (e) {
+      print('❌ Unknown error loading hospitals: $e');
+      hospitalLoadError.value = 'Could not load hospitals. Check your connection.';
+
+      Get.snackbar(
+        'Hospital Load Error',
+        e.toString(),
+        snackPosition:   SnackPosition.TOP,
+        backgroundColor: const Color(0xFFEF4444).withOpacity(0.12),
+        colorText:       const Color(0xFFEF4444),
+        duration:        const Duration(seconds: 10),
+        margin:          const EdgeInsets.all(16),
+        borderRadius:    12,
+      );
+    } finally {
+      isLoadingHospitals.value = false;
+    }
+  }
+
+  /// Retry loading hospitals (exposed so the UI can offer a retry button)
+  Future<void> retryLoadHospitals() => _loadRegisteredHospitals();
+
+  String _friendlyFirebaseError(FirebaseException e) {
+    switch (e.code) {
+      case 'permission-denied':
+        return 'Permission denied. Ask your admin to update Firestore security rules.';
+      case 'failed-precondition':
+        return 'Missing Firestore index. Check the debug console for a link to create it.';
+      case 'unavailable':
+        return 'Firestore is unavailable. Check your internet connection.';
+      default:
+        return 'Firestore error [${e.code}]: ${e.message}';
+    }
+  }
+
   // ── Hospital picker helpers ───────────────────────────────
-  List<HospitalItem> get filteredHospitals {
+  List<Map<String, dynamic>> get filteredHospitals {
     final q    = hospitalSearchQuery.value.toLowerCase().trim();
     final dist = districtFilter.value;
-    return allKeralaHospitals.where((h) {
-      final matchName = q.isEmpty || h.name.toLowerCase().contains(q);
-      final matchDist = dist == 'All' || h.district == dist;
+    return registeredHospitals.where((h) {
+      final matchName = q.isEmpty ||
+          h['name']!.toString().toLowerCase().contains(q);
+      final matchDist = dist == 'All' || h['district'] == dist;
       return matchName && matchDist;
     }).toList();
   }
 
   List<String> get districtList => [
     'All',
-    ...{...allKeralaHospitals.map((h) => h.district)}
+    ...{...registeredHospitals.map((h) => h['district'] ?? '')}
         .where((d) => d.isNotEmpty)
-        .toList()..sort()
+        .toList()..sort(),
   ];
 
   void openHospitalPicker()  => showHospitalPicker.value = true;
   void closeHospitalPicker() => showHospitalPicker.value = false;
 
-  void selectHospital(HospitalItem h) {
-    selectedHospitalName.value = h.name;
-    selectedDistrict.value     = h.district;
-    hospitalController.text    = h.name;
+  void selectHospital(Map<String, dynamic> h) {
+    selectedHospitalName.value = h['name']     ?? '';
+    selectedDistrict.value     = h['district'] ?? '';
+    hospitalController.text    = h['name']     ?? '';
     showHospitalPicker.value   = false;
     hospitalSearchQuery.value  = '';
+    districtFilter.value       = 'All';
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -115,9 +243,9 @@ class DoctorRegistrationController extends GetxController {
         profileImageUrl.value = data['secure_url'] as String;
         print('✅ Cloudinary upload success: ${profileImageUrl.value}');
       } else {
-        print('❌ Cloudinary upload failed: ${response.statusCode}');
+        print('❌ Cloudinary upload failed: ${response.statusCode} — ${response.body}');
         selectedImageFile.value = null;
-        _showError('Image upload failed. Please try again.');
+        _showError('Image upload failed (${response.statusCode}). Please try again.');
       }
     } catch (e) {
       print('❌ Image pick/upload error: $e');
@@ -187,7 +315,7 @@ class DoctorRegistrationController extends GetxController {
     if (specializationController.text.trim().isEmpty) {
       _showError('Please select your specialization'); return false;
     }
-    if (qualificationController.text.trim().isEmpty) {       // ← NEW
+    if (qualificationController.text.trim().isEmpty) {
       _showError('Please enter your qualification'); return false;
     }
     if (licenseNumberController.text.trim().isEmpty) {
@@ -228,7 +356,7 @@ class DoctorRegistrationController extends GetxController {
       email:            emailController.text.trim(),
       password:         passwordController.text.trim(),
       specialization:   specializationController.text.trim(),
-      qualification:    qualificationController.text.trim(),   // ← NEW
+      qualification:    qualificationController.text.trim(),
       licenseNumber:    licenseNumberController.text.trim(),
       hospitalName:     selectedHospitalName.value,
       workingDays:      List<String>.from(selectedWorkingDays),
@@ -294,7 +422,15 @@ class DoctorRegistrationController extends GetxController {
 
   @override
   void onClose() {
-    qualificationController.dispose(); // ← NEW
+    fullNameController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    specializationController.dispose();
+    licenseNumberController.dispose();
+    hospitalController.dispose();
+    slotDurationController.dispose();
+    consultationFeeController.dispose();
+    qualificationController.dispose();
     super.onClose();
   }
 }
